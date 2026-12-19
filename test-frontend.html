@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cat Meetup — Backend Test Simulator</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #ffffff;
+      --border: #e5dfd5;
+      --primary: #d97742;
+      --primary-dark: #b85d2d;
+      --secondary: #3b6e8c;
+      --success: #2e7d52;
+      --danger: #c43c3c;
+      --text: #2a2622;
+      --muted: #6f675e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: #23201d;
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .api-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+    .api-bar input {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #555;
+      background: #332f2b;
+      color: #fff;
+      width: 210px;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .full-width { grid-column: 1 / -1; }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .col { display: flex; flex-direction: column; gap: 8px; }
+    input, button, select {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    input { background: #fcfbf9; width: 100%; }
+    button {
+      cursor: pointer;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: var(--secondary); }
+    button.secondary:hover { background: #2d556d; }
+    button.ghost { background: #ede8df; color: var(--text); }
+    button.ghost:hover { background: #dfd8cc; }
+    button.danger { background: var(--danger); }
+    button.small { padding: 5px 9px; font-size: 0.8rem; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #f2e5d5;
+      color: #8a421a;
+    }
+    .badge.green { background: #daf2e3; color: #1d5e3a; }
+    .badge.blue { background: #dcecf7; color: #1f4f6e; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+
+    /* Virtual Cat Room */
+    .cat-room {
+      position: relative;
+      height: 250px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #fff6e8 0%, #fff6e8 64%, #e8d5bc 64%, #dec5a4 100%);
+      border: 2px solid #e2cdb2;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .cat-center {
+      position: absolute;
+      left: 50%;
+      top: 56%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      z-index: 3;
+    }
+    .cat-emoji { font-size: 4.2rem; line-height: 1; filter: drop-shadow(0 4px 4px rgba(0,0,0,0.12)); }
+    .cat-name-tag {
+      margin-top: 4px;
+      background: rgba(255,255,255,0.9);
+      padding: 2px 10px;
+      border-radius: 99px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: 1px solid #d9c2a3;
+    }
+    .decor-slot {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 2rem;
+      z-index: 2;
+      transition: transform 0.2s;
+    }
+    .decor-slot span.label {
+      font-size: 0.65rem;
+      background: rgba(255,255,255,0.85);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .slot-WALL_LEFT    { left: 10%; top: 14%; }
+    .slot-LEFT         { left: 16%; top: 44%; }
+    .slot-FLOOR_LEFT   { left: 26%; bottom: 10%; }
+    .slot-CENTER_BACK  { left: 50%; top: 20%; transform: translateX(-50%); }
+    .slot-FLOOR_CENTER { left: 50%; bottom: 6%; transform: translateX(-50%); z-index: 1; }
+    .slot-RIGHT        { right: 14%; top: 44%; }
+    .slot-RIGHT_BACK   { right: 12%; top: 18%; }
+    .slot-FLOOR_RIGHT  { right: 24%; bottom: 10%; }
+
+    .qr-box {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      background: #faf8f4;
+      border: 1px dashed var(--border);
+      padding: 12px;
+      border-radius: 10px;
+    }
+    .qr-box img {
+      width: 150px;
+      height: 150px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .list-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fcfbf9;
+    }
+    .list-item.unread {
+      border-left: 4px solid var(--primary);
+      background: #fff8f0;
+    }
+    .toast-area {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: #23201d;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 10px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+      font-size: 0.88rem;
+      border-left: 4px solid var(--primary);
+    }
+    .toast.success { border-left-color: #38b873; }
+    .toast.error { border-left-color: #e25555; }
+
+    pre#apiLog {
+      background: #1e1c1a;
+      color: #e6dfd5;
+      padding: 12px;
+      border-radius: 8px;
+      max-height: 220px;
+      overflow: auto;
+      font-size: 0.78rem;
+      margin: 0;
+    }
+    .hidden { display: none !important; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tabs button.active { background: #23201d; color: #fff; }
+  </style>
+</head>
+<body>
+
+<div class="toast-area" id="toastArea"></div>
+
+<header>
+  <h1>🐱 Cat Meetup — Test Simulator za Spring Boot Backend</h1>
+  <div class="api-bar">
+    <label for="baseUrlInput">Backend URL:</label>
+    <input id="baseUrlInput" value="http://localhost:8080" />
+    <button class="small secondary" onclick="checkConnection()">Provjeri vezu</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- 1. PRIJAVA I REGISTRACIJA -->
+  <section class="card" id="authCard">
+    <h2>
+      <span>1. Prijava / Registracija</span>
+      <span id="authStatusBadge" class="badge">Nije prijavljen</span>
+    </h2>
+
+    <div id="loggedOutView">
+      <div class="row" style="margin-bottom: 12px;">
+        <span class="muted">Brza demo prijava (DataSeeder):</span>
+        <button class="small secondary" onclick="quickLogin('ana', 'lozinka123')">Prijavi se kao Ana (Mica)</button>
+        <button class="small secondary" onclick="quickLogin('marko', 'lozinka123')">Prijavi se kao Marko (Buco)</button>
+      </div>
+
+      <div class="tabs">
+        <button id="tabLoginBtn" class="small active" onclick="switchAuthTab('login')">Prijava</button>
+        <button id="tabRegBtn" class="small ghost" onclick="switchAuthTab('register')">Registracija novog računa</button>
+      </div>
+
+      <form id="loginForm" class="col" onsubmit="handleLogin(event)">
+        <input id="loginIdentifier" placeholder="Korisničko ime ili email (npr. ana)" required />
+        <input id="loginPassword" type="password" placeholder="Lozinka (npr. lozinka123)" required />
+        <button type="submit">Prijavi se</button>
+      </form>
+
+      <form id="registerForm" class="col hidden" onsubmit="handleRegister(event)">
+        <input id="regUsername" placeholder="Korisničko ime (min 3 znaka)" required />
+        <input id="regEmail" type="email" placeholder="Email adresa" required />
+        <input id="regPassword" type="password" placeholder="Lozinka (min 6 znakova)" required />
+        <input id="regPetName" placeholder="Ime tvoje mačke (npr. Pahuljica)" />
+        <button type="submit">Registriraj se</button>
+      </form>
+    </div>
+
+    <div id="loggedInSummary" class="hidden">
+      <p style="margin-top:0;">
+        Prijavljen korisnik: <strong id="summaryUsername"></strong> (<span id="summaryEmail" class="muted"></span>)<br/>
+        Stanje kolačića: <span class="badge green" style="font-size:0.95rem;">🍪 <span id="summaryCookies">0</span> kolačića</span>
+      </p>
+      <div class="row">
+        <input id="editPetInput" placeholder="Novo ime mačke" style="width: 180px;" />
+        <button class="small ghost" onclick="updatePetName()">Promijeni ime mačke</button>
+        <button class="small secondary" onclick="refreshAll()">Osvježi sve</button>
+        <button class="small danger" onclick="handleLogout()">Odjava</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. SIMULATOR SKENIRANJA QR KODA (RADI I BEZ PRIJAVE!) -->
+  <section class="card">
+    <h2>
+      <span>2. Simulator skeniranja QR koda</span>
+      <span class="badge blue">Gost &amp; 1-na-1</span>
+    </h2>
+    <p class="muted" style="margin-top:0;">
+      Ovdje možeš testirati skeniranje tuđeg QR koda kao <strong>gost bez računa</strong> (+1 kolačić vlasniku)
+      ili kao <strong>prijavljeni korisnik</strong> (+3 kolačića obojici, različite poruke).
+    </p>
+
+    <div class="col">
+      <div class="row">
+        <input id="scanTokenInput" placeholder="Zalijepi QR token (UUID) korisnika kojeg skeniraš" style="flex:1;" />
+        <button class="small ghost" onclick="previewQr()">Javni pregled</button>
+      </div>
+
+      <div class="row">
+        <input id="guestDeviceInput" placeholder="ID uređaja gosta (prazno = IP adresa)" style="flex:1;" />
+        <button class="small ghost" onclick="randomizeGuestId()">Novi gost</button>
+      </div>
+
+      <div class="row">
+        <button class="secondary" onclick="simulateScan(false)">📱 Skeniraj kao GOST (bez prijave)</button>
+        <button onclick="simulateScan(true)">🤝 Skeniraj kao PRIJAVLJENI (1-na-1)</button>
+      </div>
+    </div>
+
+    <div id="scanResultBox" class="hidden" style="margin-top:12px; padding:12px; border-radius:8px; background:#f0f8f3; border:1px solid #b7dfc7;">
+      <div id="scanResultContent"></div>
+    </div>
+  </section>
+
+  <!-- 3. VIRTUALNI LJUBIMAC I MOJ QR KOD -->
+  <section class="card" id="dashboardCard">
+    <h2>
+      <span>3. Soba tvoje mačke &amp; QR kod</span>
+      <span id="cookieBadge" class="badge green">🍪 0 kolačića</span>
+    </h2>
+
+    <div id="dashboardPlaceholder" class="muted">Prijavi se da vidiš svoju mačku, dekoracije i QR kod.</div>
+
+    <div id="dashboardContent" class="hidden">
+      <div class="cat-room" id="catRoom">
+        <div class="cat-center">
+          <div class="cat-emoji">🐱</div>
+          <div class="cat-name-tag" id="roomPetName">Mica</div>
+        </div>
+        <!-- Dekoracije se ubacuju dinamicki -->
+      </div>
+
+      <div class="qr-box">
+        <img id="qrImage" alt="QR kod" />
+        <div class="col" style="flex:1; min-width: 200px;">
+          <div><strong>Tvoj QR token:</strong></div>
+          <code id="myQrToken" style="font-size:0.8rem; word-break:break-all; background:#fff; padding:4px 6px; border-radius:4px; border:1px solid var(--border);"></code>
+          <div class="muted" style="font-size:0.78rem;">Scan URL: <span id="myQrUrl"></span></div>
+          <div class="row">
+            <button class="small ghost" onclick="copyMyTokenToSimulator()">Ubaci moj token u simulator</button>
+            <button class="small ghost" onclick="regenerateQr()">Generiraj novi QR</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. OBAVIJESTI I POVIJEST SKENIRANJA -->
+  <section class="card">
+    <h2>
+      <span>4. Obavijesti &amp; Povijest druženja</span>
+      <span class="row">
+        <label class="muted" style="font-size:0.78rem; display:flex; align-items:center; gap:4px;">
+          <input type="checkbox" id="pollToggle" checked style="width:auto;" /> Auto-provjera (4s)
+        </label>
+        <button class="small ghost" onclick="markAllRead()">Označi sve pročitano</button>
+      </span>
+    </h2>
+
+    <div id="notifPlaceholder" class="muted">Prijavi se za pregled obavijesti o osvojenim kolačićima.</div>
+
+    <div id="notifSection" class="hidden">
+      <div id="notificationsList" style="max-height: 220px; overflow-y: auto; margin-bottom: 14px;"></div>
+
+      <h3 style="margin: 10px 0 8px; font-size: 0.92rem;">Zadnja druženja (scan_logs):</h3>
+      <div id="historyList" style="max-height: 160px; overflow-y: auto;"></div>
+    </div>
+  </section>
+
+  <!-- 5. TRGOVINA DEKORACIJAMA -->
+  <section class="card full-width">
+    <h2>
+      <span>5. Trgovina dekoracijama za sobu mačke</span>
+      <button class="small ghost" onclick="loadShop()">Osvježi katalog</button>
+    </h2>
+    <div id="shopGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;"></div>
+  </section>
+
+  <!-- 6. API DEBUG LOG -->
+  <section class="card full-width">
+    <h2>
+      <span>6. Zadnji API odgovor (Debug konzola)</span>
+      <button class="small ghost" onclick="document.getElementById('apiLog').textContent = ''">Očisti</button>
+    </h2>
+    <pre id="apiLog">Spreman. Pokreni Spring Boot backend (localhost:8080) i klikni "Prijavi se kao Ana".</pre>
+  </section>
+
+</div>
+
+<script>
+  const DECOR_ICONS = {
+    MILK_BOWL: "🥛",
+    YARN_BALL: "🧶",
+    SCRATCHING_POST: "🪵",
+    COZY_BED: "🛏️",
+    POTTED_PLANT: "🪴",
+    PAW_RUG: "🐾",
+    CAT_ARMCHAIR: "🪑",
+    WARM_LAMP: "💡"
+  };
+
+  let authToken = localStorage.getItem("catmeetup_token") || null;
+  let currentUser = null;
+  let lastUnreadIds = new Set();
+
+  function baseUrl() {
+    return document.getElementById("baseUrlInput").value.trim().replace(/\/$/, "");
+  }
+
+  function showToast(msg, type = "") {
+    const area = document.getElementById("toastArea");
+    const el = document.createElement("div");
+    el.className = "toast " + type;
+    el.textContent = msg;
+    area.appendChild(el);
+    setTimeout(() => el.remove(), 4500);
+  }
+
+  function logApi(method, path, status, data) {
+    const pre = document.getElementById("apiLog");
+    const time = new Date().toLocaleTimeString();
+    const formatted = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    pre.textContent = `[${time}] ${method} ${path} -> HTTP ${status}\n${formatted}`;
+  }
+
+  async function apiFetch(path, options = {}, includeAuth = true) {
+    const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+    if (includeAuth && authToken) {
+      headers["Authorization"] = "Bearer " + authToken;
+    }
+    const res = await fetch(baseUrl() + path, { ...options, headers });
+    const text = await res.text();
+    let data = text;
+    try { data = text ? JSON.parse(text) : {}; } catch (_) {}
+    logApi(options.method || "GET", path, res.status, data);
+    if (!res.ok) {
+      const errMsg = (data && data.error) ? data.error : ("HTTP greška " + res.status);
+      throw new Error(errMsg);
+    }
+    return data;
+  }
+
+  async function checkConnection() {
+    try {
+      await apiFetch("/api/shop/decorations", {}, false);
+      showToast("Veza sa Spring Boot backendom radi!", "success");
+      loadShop();
+    } catch (e) {
+      showToast("Ne mogu se spojiti na backend: " + e.message, "error");
+    }
+  }
+
+  function switchAuthTab(tab) {
+    document.getElementById("loginForm").classList.toggle("hidden", tab !== "login");
+    document.getElementById("registerForm").classList.toggle("hidden", tab !== "register");
+    document.getElementById("tabLoginBtn").className = tab === "login" ? "small active" : "small ghost";
+    document.getElementById("tabRegBtn").className = tab === "register" ? "small active" : "small ghost";
+  }
+
+  async function quickLogin(username, password) {
+    document.getElementById("loginIdentifier").value = username;
+    document.getElementById("loginPassword").value = password;
+    await doLogin(username, password);
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    await doLogin(
+      document.getElementById("loginIdentifier").value,
+      document.getElementById("loginPassword").value
+    );
+  }
+
+  async function doLogin(usernameOrEmail, password) {
+    try {
+      const data = await apiFetch("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ usernameOrEmail, password })
+      }, false);
+      authToken = data.token;
+      localStorage.setItem("catmeetup_token", authToken);
+      lastUnreadIds.clear();
+      showToast("Dobrodošao/la, " + data.user.username + "!", "success");
+      await refreshAll();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function handleRegister(e) {
+    e.preventDefault();
+    try {
+      const payload = {
+        username: document.getElementById("regUsername").value,
+        email: document.getElementById("regEmail").value,
+        password: document.getElementById("regPassword").value,
+        petName: document.getElementById("regPetName").value
+      };
+      const data = await apiFetch("/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      }, false);
+      authToken = data.token;
+      localStorage.setItem("catmeetup_token", authToken);
+      lastUnreadIds.clear();
+      showToast("Račun kreiran! Dobrodošao/la, " + data.user.username, "success");
+      await refreshAll();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch (_) {}
+    authToken = null;
+    currentUser = null;
+    localStorage.removeItem("catmeetup_token");
+    renderLoggedOut();
+    await loadShop();
+    showToast("Odjavljen si.");
+  }
+
+  function renderLoggedOut() {
+    document.getElementById("authStatusBadge").textContent = "Nije prijavljen";
+    document.getElementById("authStatusBadge").className = "badge";
+    document.getElementById("loggedOutView").classList.remove("hidden");
+    document.getElementById("loggedInSummary").classList.add("hidden");
+    document.getElementById("dashboardPlaceholder").classList.remove("hidden");
+    document.getElementById("dashboardContent").classList.add("hidden");
+    document.getElementById("notifPlaceholder").classList.remove("hidden");
+    document.getElementById("notifSection").classList.add("hidden");
+    document.getElementById("cookieBadge").textContent = "🍪 0 kolačića";
+  }
+
+  async function refreshAll() {
+    if (!authToken) {
+      renderLoggedOut();
+      await loadShop();
+      return;
+    }
+    try {
+      const profile = await apiFetch("/api/users/me");
+      currentUser = profile;
+      renderProfile(profile);
+      await Promise.all([loadQrImage(), loadNotifications(), loadHistory(), loadShop()]);
+    } catch (e) {
+      showToast("Sesija je istekla ili backend nije dostupan: " + e.message, "error");
+      authToken = null;
+      localStorage.removeItem("catmeetup_token");
+      renderLoggedOut();
+    }
+  }
+
+  function renderProfile(p) {
+    document.getElementById("authStatusBadge").textContent = "Prijavljen: " + p.username;
+    document.getElementById("authStatusBadge").className = "badge green";
+    document.getElementById("loggedOutView").classList.add("hidden");
+    document.getElementById("loggedInSummary").classList.remove("hidden");
+    document.getElementById("dashboardPlaceholder").classList.add("hidden");
+    document.getElementById("dashboardContent").classList.remove("hidden");
+    document.getElementById("notifPlaceholder").classList.add("hidden");
+    document.getElementById("notifSection").classList.remove("hidden");
+
+    document.getElementById("summaryUsername").textContent = p.username;
+    document.getElementById("summaryEmail").textContent = p.email;
+    document.getElementById("summaryCookies").textContent = p.cookies;
+    document.getElementById("cookieBadge").textContent = "🍪 " + p.cookies + " kolačića";
+    document.getElementById("roomPetName").textContent = p.petName;
+    document.getElementById("editPetInput").value = p.petName;
+    document.getElementById("myQrToken").textContent = p.qrCodeToken;
+    document.getElementById("myQrUrl").textContent = p.qrScanUrl;
+
+    // Render equipped decorations in cat room
+    const room = document.getElementById("catRoom");
+    room.querySelectorAll(".decor-slot").forEach(el => el.remove());
+    (p.equippedDecorations || []).forEach(d => {
+      const div = document.createElement("div");
+      div.className = "decor-slot slot-" + d.slotPosition;
+      div.title = d.name;
+      div.innerHTML = `<span>${DECOR_ICONS[d.code] || "✨"}</span><span class="label">${d.name}</span>`;
+      room.appendChild(div);
+    });
+  }
+
+  async function loadQrImage() {
+    if (!authToken) return;
+    const res = await fetch(baseUrl() + "/api/qr/image", {
+      headers: { "Authorization": "Bearer " + authToken }
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      document.getElementById("qrImage").src = URL.createObjectURL(blob);
+    }
+  }
+
+  async function updatePetName() {
+    const petName = document.getElementById("editPetInput").value.trim();
+    if (!petName) return;
+    try {
+      const p = await apiFetch("/api/users/me/pet", {
+        method: "PUT",
+        body: JSON.stringify({ petName })
+      });
+      renderProfile(p);
+      showToast("Ime mačke promijenjeno u " + p.petName, "success");
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function regenerateQr() {
+    try {
+      await apiFetch("/api/qr/regenerate", { method: "POST" });
+      showToast("Generiran novi QR kod!", "success");
+      await refreshAll();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  function copyMyTokenToSimulator() {
+    if (!currentUser) return;
+    document.getElementById("scanTokenInput").value = currentUser.qrCodeToken;
+    showToast("QR token kopiran u simulator! (Sada se možeš odjaviti ili prijaviti kao drugi korisnik i testirati skeniranje.)");
+  }
+
+  function randomizeGuestId() {
+    document.getElementById("guestDeviceInput").value = "guest-" + Math.random().toString(36).slice(2, 9);
+  }
+
+  async function previewQr() {
+    const token = document.getElementById("scanTokenInput").value.trim();
+    if (!token) return showToast("Unesi QR token.", "error");
+    try {
+      const data = await apiFetch("/api/qr/public/" + encodeURIComponent(token), {}, false);
+      const box = document.getElementById("scanResultBox");
+      box.classList.remove("hidden");
+      document.getElementById("scanResultContent").innerHTML =
+        `<strong>Javni pregled QR koda:</strong><br/>${data.message}`;
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function simulateScan(asLoggedInUser) {
+    const token = document.getElementById("scanTokenInput").value.trim();
+    if (!token) return showToast("Prvo zalijepi QR token vlasnika!", "error");
+    if (asLoggedInUser && !authToken) {
+      return showToast("Za 1-na-1 skeniranje moraš biti prijavljen!", "error");
+    }
+    const guestDeviceId = document.getElementById("guestDeviceInput").value.trim() || null;
+
+    try {
+      const data = await apiFetch(
+        "/api/qr/scan/" + encodeURIComponent(token),
+        {
+          method: "POST",
+          body: JSON.stringify({ guestDeviceId: asLoggedInUser ? null : guestDeviceId })
+        },
+        asLoggedInUser
+      );
+
+      const box = document.getElementById("scanResultBox");
+      box.classList.remove("hidden");
+      let html = `
+        <strong>Tip skeniranja:</strong> <span class="badge blue">${data.scanType}</span><br/>
+        <strong>Poruka za skenera:</strong> ${data.message}<br/>
+        <strong>Bodovi vlasniku (${data.ownerUsername}):</strong> +${data.ownerPointsAwarded} 🍪<br/>
+        <strong>Bodovi skeneru:</strong> +${data.scannerPointsAwarded} 🍪
+      `;
+      if (data.inviteMessage) {
+        html += `<hr style="border:none;border-top:1px solid #cce6d6;margin:8px 0;"/>
+                 <strong>Pozivnica za gosta:</strong> ${data.inviteMessage}<br/>
+                 <span class="muted">Link: ${data.inviteUrl}</span>`;
+      }
+      document.getElementById("scanResultContent").innerHTML = html;
+      showToast("Skeniranje uspješno!", "success");
+
+      if (authToken) {
+        await refreshAll();
+      }
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function loadNotifications() {
+    if (!authToken) return;
+    const list = await apiFetch("/api/notifications");
+    const container = document.getElementById("notificationsList");
+    if (!list.length) {
+      container.innerHTML = `<div class="muted">Još nema obavijesti.</div>`;
+      return;
+    }
+    container.innerHTML = list.map(n => `
+      <div class="list-item ${n.read ? "" : "unread"}">
+        <div>
+          <div><strong>${n.pointsDelta >= 0 ? "+" + n.pointsDelta : n.pointsDelta} 🍪</strong> — ${n.message}</div>
+          <div class="muted" style="font-size:0.75rem;">${n.type} · ${new Date(n.createdAt).toLocaleString()}</div>
+        </div>
+        ${n.read ? `<span class="muted" style="font-size:0.75rem;">Pročitano</span>`
+                 : `<button class="small ghost" onclick="markRead(${n.id})">OK</button>`}
+      </div>
+    `).join("");
+  }
+
+  async function markRead(id) {
+    await apiFetch(`/api/notifications/${id}/read`, { method: "POST" });
+    await loadNotifications();
+  }
+
+  async function markAllRead() {
+    if (!authToken) return;
+    await apiFetch("/api/notifications/read-all", { method: "POST" });
+    await loadNotifications();
+    showToast("Sve obavijesti označene kao pročitane.");
+  }
+
+  async function loadHistory() {
+    if (!authToken) return;
+    const list = await apiFetch("/api/qr/history");
+    const container = document.getElementById("historyList");
+    if (!list.length) {
+      container.innerHTML = `<div class="muted">Još nema zabilježenih skeniranja.</div>`;
+      return;
+    }
+    container.innerHTML = list.map(h => `
+      <div class="list-item">
+        <div>
+          <span class="badge blue">${h.scanType}</span>
+          <strong>${h.ownerUsername}</strong> ← skenirao <strong>${h.scannerUsername}</strong>
+          <div class="muted" style="font-size:0.75rem;">
+            Vlasnik +${h.ownerPointsAwarded} 🍪 | Skener +${h.scannerPointsAwarded} 🍪 · ${new Date(h.scannedAt).toLocaleString()}
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function loadShop() {
+    try {
+      const items = await apiFetch("/api/shop/decorations");
+      const grid = document.getElementById("shopGrid");
+      grid.innerHTML = items.map(item => `
+        <div class="list-item" style="flex-direction:column; align-items:stretch;">
+          <div class="row" style="justify-content:space-between;">
+            <span style="font-size:1.5rem;">${DECOR_ICONS[item.code] || "🛋️"} <strong>${item.name}</strong></span>
+            <span class="badge">🍪 ${item.priceCookies}</span>
+          </div>
+          <div class="muted" style="font-size:0.82rem;">${item.description}</div>
+          <div class="muted" style="font-size:0.75rem;">Kategorija: ${item.category} · Pozicija: ${item.slotPosition}</div>
+          <div class="row" style="margin-top:6px;">
+            ${
+              !authToken
+                ? `<span class="muted">Prijavi se za kupnju</span>`
+                : item.owned
+                  ? `<button class="small ${item.equipped ? "secondary" : "ghost"}" onclick="toggleEquip(${item.id})">
+                       ${item.equipped ? "✅ Postavljeno (sakrij)" : "➕ Postavi uz mačku"}
+                     </button>`
+                  : `<button class="small" onclick="buyDecoration(${item.id})">Kupi za ${item.priceCookies} 🍪</button>`
+            }
+          </div>
+        </div>
+      `).join("");
+    } catch (_) {}
+  }
+
+  async function buyDecoration(id) {
+    try {
+      const res = await apiFetch("/api/shop/buy/" + id, { method: "POST" });
+      showToast(res.message, "success");
+      await refreshAll();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  async function toggleEquip(id) {
+    try {
+      const res = await apiFetch(`/api/shop/my-decorations/${id}/toggle`, { method: "PUT" });
+      showToast(res.equipped ? `Postavljeno: ${res.name}` : `Uklonjeno iz sobe: ${res.name}`);
+      await refreshAll();
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  }
+
+  // Polling za nove obavijesti svakih 4 sekunde
+  setInterval(async () => {
+    if (!authToken || !document.getElementById("pollToggle").checked) return;
+    try {
+      const unread = await apiFetch("/api/notifications/unread");
+      let hasNew = false;
+      unread.forEach(n => {
+        if (!lastUnreadIds.has(n.id)) {
+          lastUnreadIds.add(n.id);
+          hasNew = true;
+          showToast("🔔 " + n.message, "success");
+        }
+      });
+      if (hasNew) {
+        await refreshAll();
+      }
+    } catch (_) {}
+  }, 4000);
+
+  // Ako se otvori URL s ?scan=TOKEN, automatski ga upisi u simulator
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("scan")) {
+    document.getElementById("scanTokenInput").value = params.get("scan");
+  }
+
+  randomizeGuestId();
+  refreshAll();
+</script>
+</body>
+</html>
