@@ -309,12 +309,37 @@ class AuthFlowTest {
     void cookieSessionsWorkWithExistingQrRewards() throws Exception {
         var a = register(fresh());
         var b = register(fresh());
+        Cookie sessionA = session(a);
+        Cookie sessionB = session(b);
         String token = data(a).at("/user/qrCodeToken").asText();
-        mvc.perform(body(post("/api/qr/scan/" + token), Map.of()).cookie(session(b)))
+
+        // 1. Jednokratni kod radi odmah s postojecim frontendom (require-owner-confirmation=false)
+        mvc.perform(body(post("/api/qr/scan/" + token), Map.of()).cookie(sessionB))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("status").value("COMPLETED"))
                 .andExpect(jsonPath("ownerPointsAwarded").value(3))
                 .andExpect(jsonPath("scannerPointsAwarded").value(3));
-        mvc.perform(body(post("/api/qr/scan/" + token), Map.of()).cookie(session(b)))
+
+        // 2. Isti jednokratni QR kod se vise ne moze iskoristiti (410 Gone)
+        mvc.perform(body(post("/api/qr/scan/" + token), Map.of()).cookie(sessionB))
+                .andExpect(status().isGone());
+
+        // 3. Skeniranje novog QR koda istog para unutar cooldowna vraca 429 Too Many Requests
+        var freshInfo = mvc.perform(get("/api/qr/info").cookie(sessionA)).andExpect(status().isOk()).andReturn();
+        String freshToken = data(freshInfo).get("qrCodeToken").asText();
+        mvc.perform(body(post("/api/qr/scan/" + freshToken), Map.of()).cookie(sessionB))
                 .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void guestScanConsumesSingleUseQrImmediatelyAndBlocksReuse() throws Exception {
+        var a = register(fresh());
+        String token = data(a).at("/user/qrCodeToken").asText();
+        mvc.perform(body(post("/api/qr/scan/" + token), Map.of("guestDeviceId", "guest-one")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("status").value("COMPLETED"))
+                .andExpect(jsonPath("ownerPointsAwarded").value(1));
+        mvc.perform(body(post("/api/qr/scan/" + token), Map.of("guestDeviceId", "guest-two")))
+                .andExpect(status().isGone());
     }
 }

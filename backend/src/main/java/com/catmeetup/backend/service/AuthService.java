@@ -28,6 +28,7 @@ public class AuthService {
     private final UserSessionRepository sessionRepository;
     private final UserDecorationRepository userDecorationRepository;
     private final NotificationRepository notificationRepository;
+    private final QrCodeService qrCodeService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Value("${app.auth.session-duration-days:7}")
@@ -40,11 +41,13 @@ public class AuthService {
             UserRepository userRepository,
             UserSessionRepository sessionRepository,
             UserDecorationRepository userDecorationRepository,
-            NotificationRepository notificationRepository) {
+            NotificationRepository notificationRepository,
+            QrCodeService qrCodeService) {
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
         this.userDecorationRepository = userDecorationRepository;
         this.notificationRepository = notificationRepository;
+        this.qrCodeService = qrCodeService;
     }
 
     @Transactional
@@ -139,7 +142,9 @@ public class AuthService {
                         .toList();
 
         long unreadCount = notificationRepository.countByUserIdAndReadFalse(user.getId());
-        String scanUrl = buildScanUrl(user.getQrCodeToken());
+        var activeChallenge = qrCodeService.getOrCreateActiveChallenge(user);
+        String activeToken = activeChallenge.getToken();
+        String scanUrl = buildScanUrl(activeToken);
 
         return new UserProfileResponse(
                 user.getId(),
@@ -147,7 +152,7 @@ public class AuthService {
                 user.getEmail(),
                 user.getPetName(),
                 user.getCookies(),
-                user.getQrCodeToken(),
+                activeToken,
                 scanUrl,
                 unreadCount,
                 user.isLocalPasswordEnabled(),

@@ -110,3 +110,26 @@ INSERT INTO decorations (code, name, description, category, price_cookies, image
     ('WARM_LAMP',       'Podna lampa',         'Ugodno ambijentalno svjetlo za vecernju atmosferu.','DEKOR',    8,  'warm_lamp.png',       'WALL_LEFT'),
     ('CAT_ARMCHAIR',    'Kraljevska fotelja',  'Plisana fotelja za najvecu uzivanciju.',           'NAMJESTAJ', 10, 'cat_armchair.png',    'RIGHT_BACK')
 ON CONFLICT (code) DO NOTHING;
+
+-- 7. Kratkotrajni jednokratni QR kodovi i obostrana 1-na-1 potvrda (Opcija B)
+CREATE TABLE IF NOT EXISTS qr_challenges (
+    id                      BIGSERIAL    PRIMARY KEY,
+    token                   VARCHAR(64)  NOT NULL UNIQUE,
+    owner_user_id           BIGINT       NOT NULL,
+    scanner_user_id         BIGINT       NULL,
+    status                  VARCHAR(30)  NOT NULL DEFAULT 'ACTIVE'
+        CHECK (status IN ('ACTIVE', 'PENDING_OWNER', 'COMPLETED', 'REJECTED', 'EXPIRED')),
+    created_at              TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at              TIMESTAMP    NOT NULL,
+    confirm_expires_at      TIMESTAMP    NULL,
+    completed_at            TIMESTAMP    NULL,
+    owner_points_awarded    INTEGER      NOT NULL DEFAULT 0,
+    scanner_points_awarded  INTEGER      NOT NULL DEFAULT 0,
+    result_message          VARCHAR(500) NULL,
+    CONSTRAINT fk_qrc_owner
+        FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_qrc_scanner
+        FOREIGN KEY (scanner_user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_qr_challenges_token        ON qr_challenges(token);
+CREATE INDEX IF NOT EXISTS idx_qr_challenges_owner_status ON qr_challenges(owner_user_id, status);

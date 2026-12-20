@@ -1,6 +1,8 @@
 package com.catmeetup.backend.dto;
 
+import com.catmeetup.backend.model.QrChallengeStatus;
 import com.catmeetup.backend.model.ScanType;
+import java.time.LocalDateTime;
 
 public record ScanResponse(
         ScanType scanType,
@@ -11,5 +13,8 @@ public record ScanResponse(
         Integer scannerNewBalance,
         String message,
         String inviteMessage,
-        String inviteUrl
+        String inviteUrl,
+        QrChallengeStatus status,
+        Long challengeId,
+        LocalDateTime confirmExpiresAt
 ) {}
