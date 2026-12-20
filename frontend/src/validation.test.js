@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { usernameError, passwordError, safeNext } from "./validation.js";
+import {
+  usernameError,
+  passwordError,
+  safeNext,
+  scanToken,
+} from "./validation.js";
 test("usernames accept the agreed alphabet and reject ambiguous identifiers", () => {
   for (const value of ["sasha_123", "Maca", "a".repeat(30)])
     assert.equal(usernameError(value), "");
@@ -29,4 +34,19 @@ test("post-login destination stays in the QR flow", () => {
     null,
   ])
     assert.equal(safeNext(value), "/");
+});
+test("QR content is reduced to a scan token and never to a foreign address", () => {
+  for (const value of [
+    "https://unpinned.example/scan/abc-123",
+    "http://localhost:5173/scan/abc-123",
+    " /scan/abc-123 ",
+  ])
+    assert.equal(scanToken(value), "abc-123");
+  for (const value of [
+    "https://other.example/login",
+    "WIFI:T:WPA;S:kafic;;",
+    "/scan/<script>",
+    "",
+  ])
+    assert.equal(scanToken(value), null);
 });

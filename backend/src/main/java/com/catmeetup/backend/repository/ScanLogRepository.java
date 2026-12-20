@@ -3,6 +3,7 @@ package com.catmeetup.backend.repository;
 import com.catmeetup.backend.model.ScanLog;
 import com.catmeetup.backend.model.ScanType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,4 +29,11 @@ public interface ScanLogRepository extends JpaRepository<ScanLog, Long> {
 
     List<ScanLog> findTop20ByOwnerUserIdOrScannerUserIdOrderByScannedAtDesc(
             Long ownerUserId, Long scannerUserId);
+
+    void deleteByOwnerUserId(Long ownerUserId);
+
+    /** Susret ostaje prijatelju u povijesti, ali bez veze na obrisani racun. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE ScanLog s SET s.scannerUser = null WHERE s.scannerUser.id = :userId")
+    void anonymizeScanner(@Param("userId") Long userId);
 }

@@ -1,0 +1,21 @@
+{
+  "name": "Unpinned",
+  "short_name": "Unpinned",
+  "description": "Vidi se s prijateljem uživo i nahrani svoju macu.",
+  "lang": "hr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#93c3d0",
+  "theme_color": "#93c3d0",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

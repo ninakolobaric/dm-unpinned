@@ -1,3 +1,36 @@
+# Provjera sučelja — 20. prosinca 2026. (glavni ekran, skeniranje, brisanje računa)
+
+Nastavak na granu `sasha/frontend-auth`; raniji zapis je ispod.
+
+## Prošlo
+
+- `npm test`: 6 skupina testova (novo: kratkotrajni kodovi, čitanje oznake susreta iz QR koda).
+- `npm run build`: produkcijska verzija se izgrađuje.
+- `npm run test:e2e` uz **zamjenski backend** (`npm run mock`): 10 scenarija s kodovima od
+  120 s i potvrdom druge osobe, te 9 sa starim trajnim kodovima.
+  - Maca otvori usta i zatvori oči, žvače i vrati se u mirovanje; stanje ostaje isto.
+  - Gašenje svjetla uspava macu; bude je svjetiljka, klik na macu i keks.
+  - Gost potvrdi susret, vlasnikova maca jede i stanje poraste; nakon osvježavanja
+    ista nagrada se ne ponavlja.
+  - QR kod pročitan s (umjetne) kamere: +3 za oboje, ponovljena potvrda odbijena.
+  - Blokirana kamera, strani i nepostojeći kod, registracija, odjava, brisanje.
+  - Prikaz bez vodoravnog pomicanja na 320, 390, 768 i 1440 px.
+- `docs/metrike.sql` i brisanje redaka izvedeni u PostgreSQL 16 nad uzorkom podataka.
+
+- Kontrast teksta izmjeren alatom axe-core na svim ekranima: nema pogrešaka.
+
+## Nije provjereno
+
+- Spajanje s granom `backend` (tablica `qr_challenges`). Sučelje je pisano prema opisu
+  putanja; nazivi polja u `src/meeting.js` su pretpostavka.
+- **`mvn verify` nakon izmjena u backendu.** Maven ovisnosti nisu bile dostupne u
+  okolini u kojoj je kod pisan; provjereni su samo tipovi uz zamjenske klase.
+  Pokrenuti prije spajanja. Dodan je test `deletingAccountNeedsPasswordAndRemovesOwnData`.
+- E2E s pravim backendom i stvarna Google prijava.
+- Dva stvarna mobitela preko HTTPS-a, uključujući kameru na iPhoneu.
+
+---
+
 # Frontend/auth validation — 20 December 2026
 
 Base revision: `60cccc4` (main at the start of this work).

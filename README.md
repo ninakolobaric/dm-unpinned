@@ -3,14 +3,14 @@ Projekt iz kolegija Društvene mreže: aplikacija koja potiče druženje uživo 
 
 ## Ideja
 
-Svaki korisnik ima vlastitu virtualnu macu i za nju skuplja keksiće potvrđivanjem
+Svaki korisnik ima vlastitu virtualnu macu i za nju skuplja kekse potvrđivanjem
 susreta uživo, uključujući susrete s ljudima koji nemaju račun.
 
 ## Načela
 
 - Sudjelovanje je dobrovoljno i bez pritiska.
 - Organiziranje susreta i dijeljenje lokacije nisu obvezni.
-- Broj keksića ne ovisi o dijeljenju lokacije.
+- Broj keksa ne ovisi o dijeljenju lokacije.
 
 Time želimo smanjiti rizik od manipulacije, osjećaja krivnje i narušavanja privatnosti.
 

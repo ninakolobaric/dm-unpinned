@@ -6,7 +6,9 @@ export default defineConfig({
   timeout: 30000,
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:5173",
-    viewport: { width: 1440, height: 1000 },
+    // Aplikacija je namijenjena mobitelima, pa su to i zadane dimenzije.
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
     launchOptions: process.env.CHROMIUM_PATH
       ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] }
       : {},

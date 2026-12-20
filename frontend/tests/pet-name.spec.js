@@ -75,7 +75,6 @@ for (const provider of ["manual", "google"]) {
           "frontend-screenshots",
           "11-pet-name.png",
         ),
-        fullPage: true,
         animations: "disabled",
       });
     await page.getByRole("button", { name: "Moja maca", exact: true }).click();

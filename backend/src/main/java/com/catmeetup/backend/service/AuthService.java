@@ -54,10 +54,10 @@ public class AuthService {
         String cleanEmail = req.email().trim().toLowerCase(Locale.ROOT);
 
         if (userRepository.existsByUsernameIgnoreCase(cleanUsername)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Korisnicko ime je vec zauzeto.");
+            throw new ApiException(HttpStatus.CONFLICT, "Korisničko ime je već zauzeto.");
         }
         if (userRepository.existsByEmailIgnoreCase(cleanEmail)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Email adresa je vec registrirana.");
+            throw new ApiException(HttpStatus.CONFLICT, "Email adresa je već registrirana.");
         }
 
         String hash = passwordEncoder.encode(req.password());
@@ -80,13 +80,13 @@ public class AuthService {
                                 () ->
                                         new ApiException(
                                                 HttpStatus.UNAUTHORIZED,
-                                                "Pogresno korisnicko ime/email ili lozinka."));
+                                                "Pogrešno korisničko ime/email ili lozinka."));
 
         if (!user.isLocalPasswordEnabled()
                 || req.password().getBytes(StandardCharsets.UTF_8).length > 72
                 || !passwordEncoder.matches(req.password(), user.getPasswordHash())) {
             throw new ApiException(
-                    HttpStatus.UNAUTHORIZED, "Pogresno korisnicko ime/email ili lozinka.");
+                    HttpStatus.UNAUTHORIZED, "Pogrešno korisničko ime/email ili lozinka.");
         }
 
         UserSession session = sessionRepository.save(new UserSession(user, sessionDurationDays));

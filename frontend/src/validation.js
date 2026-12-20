@@ -13,3 +13,15 @@ export function passwordError(value) {
 export function safeNext(path) {
   return /^\/scan\/[a-zA-Z0-9-]+$/.test(path || "") ? path : "/";
 }
+/** Token iz QR koda ili zalijepljene poveznice; null ako to nije /scan/ poveznica. */
+export function scanToken(text) {
+  try {
+    const { pathname } = new URL(
+      String(text).trim(),
+      "https://unpinned.invalid",
+    );
+    return pathname.match(/^\/scan\/([a-zA-Z0-9-]{1,64})$/)?.[1] || null;
+  } catch {
+    return null;
+  }
+}

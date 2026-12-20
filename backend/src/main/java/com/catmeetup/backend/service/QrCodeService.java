@@ -83,15 +83,15 @@ public class QrCodeService {
             MatrixToImageWriter.writeToStream(bitMatrix, "PNG", out);
             return out.toByteArray();
         } catch (Exception e) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Nije moguce generirati QR kod.");
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Nije moguće generirati QR kod.");
         }
     }
 
     public QrPublicPreviewResponse getPublicPreview(String qrToken) {
         User owner = userRepository.findByQrCodeToken(qrToken)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QR kod nije pronadjen ili vise nije vazeci."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QR kod nije pronađen ili više nije važeći."));
 
-        String msg = "Pronasao si korisnika " + owner.getUsername() + " i njegovu macku " + owner.getPetName() + "!";
+        String msg = "Pronašao si korisnika " + owner.getUsername() + " i njegovu mačku " + owner.getPetName() + "!";
         return new QrPublicPreviewResponse(owner.getUsername(), owner.getPetName(), msg);
     }
 
@@ -106,7 +106,7 @@ public class QrCodeService {
     @Transactional
     public ScanResponse processScan(String qrToken, User scannerOrNull, String guestDeviceId, String clientIp) {
         User owner = userRepository.findByQrCodeToken(qrToken)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QR kod nije pronadjen ili vise nije vazeci."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QR kod nije pronađen ili više nije važeći."));
 
         if (scannerOrNull != null) {
             return handleRegisteredScan(owner, scannerOrNull);
@@ -117,16 +117,16 @@ public class QrCodeService {
 
     private ScanResponse handleRegisteredScan(User owner, User scanner) {
         if (owner.getId().equals(scanner.getId())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Ne mozes skenirati vlastiti QR kod!");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ne možeš skenirati vlastiti QR kod!");
         }
 
         LocalDateTime cooldownThreshold = LocalDateTime.now().minusMinutes(pairCooldownMinutes);
         if (scanLogRepository.existsRecentPairScan(owner.getId(), scanner.getId(), cooldownThreshold)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Vas dvoje ste vec zabiljezili druzenje nedavno! Pokusajte ponovno za " + pairCooldownMinutes + " minuta.");
+                    "Vas dvoje ste već zabilježili druženje nedavno! Pokušajte ponovno za " + pairCooldownMinutes + " minuta.");
         }
 
-        // Oba korisnika dobivaju JEDNAK broj bodova (npr. +3 kolacica)
+        // Oba korisnika dobivaju JEDNAK broj bodova (npr. +3 keksa)
         owner.addCookies(registeredScanPoints);
         scanner.addCookies(registeredScanPoints);
         userRepository.save(owner);
@@ -138,10 +138,10 @@ public class QrCodeService {
 
         // Razlicite poruke za vlasnika QR koda i za korisnika koji je skenirao
         String ownerMessage = "Prijatelj " + scanner.getUsername() + " je skenirao tvoj QR kod! "
-                + "Tvoja macka " + owner.getPetName() + " je dobila +" + registeredScanPoints + " kolacica!";
+                + "Tvoja mačka " + owner.getPetName() + " je dobila +" + registeredScanPoints + " keksa!";
 
-        String scannerMessage = "Uspjesno si skenirao QR kod korisnika " + owner.getUsername() + "! "
-                + "Zajednicko 1-na-1 druzenje donijelo ti je +" + registeredScanPoints + " kolacica za macku "
+        String scannerMessage = "Uspješno si skenirao QR kod korisnika " + owner.getUsername() + "! "
+                + "Zajedničko 1-na-1 druženje donijelo ti je +" + registeredScanPoints + " keksa za mačku "
                 + scanner.getPetName() + "!";
 
         notificationRepository.save(new Notification(
@@ -175,7 +175,7 @@ public class QrCodeService {
         if (scanLogRepository.existsByOwnerUserIdAndGuestFingerprintAndScannedAtAfter(
                 owner.getId(), hashedFingerprint, guestThreshold)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Vec si nedavno skenirao ovaj QR kod. Hvala na druzenju!");
+                    "Već si nedavno skenirao ovaj QR kod. Hvala na druženju!");
         }
 
         // Anti-spam provjera 2: dnevni limit gost-skeniranja po vlasniku
@@ -185,10 +185,10 @@ public class QrCodeService {
         if (todayGuestScans >= maxDailyGuestScans) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
                     "Korisnik " + owner.getUsername() + " je dosegnuo dnevni limit gost-skeniranja. "
-                            + "Prijavi se za 1-na-1 bodove bez ovog ogranicenja!");
+                            + "Prijavi se za 1-na-1 bodove bez ovog ograničenja!");
         }
 
-        // Vlasnik dobiva bod (npr. +1 kolacic)
+        // Vlasnik dobiva bod (npr. +1 keks)
         owner.addCookies(guestScanPoints);
         userRepository.save(owner);
 
@@ -196,18 +196,18 @@ public class QrCodeService {
                 owner, null, hashedFingerprint, ScanType.GUEST, guestScanPoints, 0
         ));
 
-        String ownerMessage = "Prijatelj uzivo je skenirao tvoj QR kod! "
-                + "Tvoja macka " + owner.getPetName() + " je osvojila +" + guestScanPoints + " kolacic!";
+        String ownerMessage = "Prijatelj uživo je skenirao tvoj QR kod! "
+                + "Tvoja mačka " + owner.getPetName() + " je osvojila +" + guestScanPoints + " keks!";
 
         notificationRepository.save(new Notification(
                 owner, NotificationType.QR_SCANNED_OWNER, ownerMessage, guestScanPoints
         ));
 
-        String guestMessage = "Hvala na druzenju! Korisnik " + owner.getUsername()
-                + " je upravo dobio +" + guestScanPoints + " kolacic za svoju macku " + owner.getPetName() + ".";
+        String guestMessage = "Hvala na druženju! Korisnik " + owner.getUsername()
+                + " je upravo dobio +" + guestScanPoints + " keks za svoju mačku " + owner.getPetName() + ".";
 
-        String inviteMessage = "Zelis i ti svoju virtualnu macku? Registriraj se besplatno — "
-                + "pri iducem 1-na-1 druzenju oboje dobivate cak +" + registeredScanPoints + " kolacica!";
+        String inviteMessage = "Želiš i ti svoju virtualnu mačku? Registriraj se besplatno — "
+                + "pri idućem 1-na-1 druženju oboje dobivate čak +" + registeredScanPoints + " keksa!";
 
         String base = frontendBaseUrl.endsWith("/")
                 ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
@@ -235,7 +235,9 @@ public class QrCodeService {
                         s.getId(),
                         s.getScanType(),
                         s.getOwnerUser().getUsername(),
-                        s.getScannerUser() != null ? s.getScannerUser().getUsername() : "Gost (bez racuna)",
+                        s.getScannerUser() != null
+                                ? s.getScannerUser().getUsername()
+                                : s.getScanType() == ScanType.GUEST ? "Gost (bez računa)" : "Obrisan račun",
                         s.getOwnerPointsAwarded(),
                         s.getScannerPointsAwarded(),
                         s.getScannedAt()

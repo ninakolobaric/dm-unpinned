@@ -135,4 +135,14 @@ public class AuthController {
                 http,
                 response);
     }
+
+    @PostMapping("/delete-account")
+    public Map<String, String> deleteAccount(
+            @Valid @RequestBody DeleteAccountRequest request,
+            @RequestHeader(value = "Authorization", required = false) String header,
+            HttpServletResponse response) {
+        accounts.delete(auth.requireAuthenticatedUser(header), request.confirmation());
+        cookies.clear(response, AuthCookies.SESSION);
+        return Map.of("message", "Račun je obrisan.");
+    }
 }

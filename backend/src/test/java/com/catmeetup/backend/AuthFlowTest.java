@@ -317,4 +317,48 @@ class AuthFlowTest {
         mvc.perform(body(post("/api/qr/scan/" + token), Map.of()).cookie(session(b)))
                 .andExpect(status().isTooManyRequests());
     }
+
+    @Test
+    void deletingAccountNeedsPasswordAndRemovesOwnData() throws Exception {
+        String name = fresh();
+        var a = register(name);
+        var b = register(fresh());
+        // a skenira b-ov kod, a gost skenira a-ov: pokriva obje veze u scan_logs.
+        mvc.perform(
+                        body(
+                                        post(
+                                                "/api/qr/scan/"
+                                                        + data(b).at("/user/qrCodeToken").asText()),
+                                        Map.of())
+                                .cookie(session(a)))
+                .andExpect(status().isOk());
+        mvc.perform(
+                        body(
+                                        post(
+                                                "/api/qr/scan/"
+                                                        + data(a).at("/user/qrCodeToken").asText()),
+                                        Map.of("guestDeviceId", fresh())))
+                .andExpect(status().isOk());
+        mvc.perform(
+                        body(post("/api/auth/delete-account"), Map.of("confirmation", "wrong"))
+                                .cookie(session(a)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(
+                        body(post("/api/auth/delete-account"), Map.of("confirmation", PASSWORD))
+                                .cookie(session(a)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/users/me").cookie(session(a))).andExpect(status().isUnauthorized());
+        mvc.perform(
+                        body(
+                                post("/api/auth/login"),
+                                Map.of("usernameOrEmail", name, "password", PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        // Prijatelj zadržava svoje kekse i povijest, bez imena obrisanog računa.
+        mvc.perform(get("/api/users/me").cookie(session(b)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("cookies").value(3));
+        mvc.perform(get("/api/qr/history").cookie(session(b)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].scannerUsername").value("Obrisan račun"));
+    }
 }

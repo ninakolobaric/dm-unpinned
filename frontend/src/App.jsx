@@ -1,41 +1,72 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bell,
-  X,
-  QrCode,
   ArrowRight,
-  ArrowLeft,
-  Cookie,
-  PawPrint,
-  ShoppingBag,
-  House,
-  Settings,
-  LogOut,
+  Bell,
+  Camera,
   Check,
+  Copy,
   Eye,
   EyeOff,
-  Heart,
-  ShieldCheck,
-  Copy,
+  House,
+  LogOut,
+  QrCode,
   RefreshCw,
-  Mail,
-  Menu,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  Trash2,
+  X,
 } from "lucide-react";
 import CatRoom from "./CatRoom";
 import GoogleButton from "./GoogleButton";
 import { api } from "./api";
-import { usernameError, passwordError, safeNext } from "./validation";
+import Cat from "./Cat";
+import Decor, { itemText } from "./Decor";
+import InfoPage from "./InfoPage";
+import PendingMeeting from "./PendingMeeting";
+import QrScanner from "./QrScanner";
+import { awaitsApproval, meetingStatus, secondsLeft } from "./meeting";
+import cookieImg from "./assets/keksic.webp";
+import {
+  usernameError,
+  passwordError,
+  safeNext,
+  scanToken,
+} from "./validation";
 
-const itemIcons = {
-  MILK_BOWL: "🥛",
-  YARN_BALL: "🧶",
-  SCRATCHING_POST: "🪵",
-  COZY_BED: "🛏️",
-  POTTED_PLANT: "🪴",
-  PAW_RUG: "🐾",
-  CAT_ARMCHAIR: "🪑",
-  WARM_LAMP: "💡",
-};
+// Zadnja nagrada koju je maca već pojela, da se jedenje ne ponavlja pri svakom učitavanju.
+const fedKey = (userId) => `unpinned_fed_${userId}`;
+function lastFed(userId) {
+  try {
+    return Number(localStorage.getItem(fedKey(userId))) || 0;
+  } catch {
+    return 0;
+  }
+}
+function saveFed(userId, notificationId) {
+  try {
+    localStorage.setItem(fedKey(userId), String(notificationId));
+  } catch {
+    /* bez spremanja: animacija se samo može ponoviti */
+  }
+}
+/** Hrvatski oblik uz broj: 1 keks, 2 keksa, 5 keksa, 21 keks. */
+function cookieWord(n) {
+  return n % 10 === 1 && n % 100 !== 11 ? "keks" : "keksa";
+}
+function missing(n) {
+  return `Nedostaje ${n} ${n === 1 ? "keks" : "keksa"}`;
+}
+function CookieIcon({ size = 20 }) {
+  return (
+    <img
+      className="cookie-icon"
+      src={cookieImg}
+      alt=""
+      style={{ width: size }}
+    />
+  );
+}
 function useRoute() {
   const [route, setRoute] = useState(
     window.location.pathname + window.location.search,
@@ -56,10 +87,8 @@ function useRoute() {
 function Brand() {
   return (
     <span className="brand">
-      <span className="brand-mark">
-        <PawPrint size={22} />
-      </span>
-      unpinned<span className="brand-dot">.</span>
+      <CookieIcon size={30} />
+      Unpinned
     </span>
   );
 }
@@ -68,6 +97,7 @@ function PasswordField({
   name = "password",
   autoComplete = "current-password",
   required = true,
+  hint = "",
 }) {
   const [show, setShow] = useState(false);
   return (
@@ -88,9 +118,10 @@ function PasswordField({
           onClick={() => setShow(!show)}
           aria-label={show ? "Sakrij lozinku" : "Prikaži lozinku"}
         >
-          {show ? <EyeOff size={18} /> : <Eye size={18} />}
+          {show ? <EyeOff size={20} /> : <Eye size={20} />}
         </button>
       </span>
+      {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
 }
@@ -102,7 +133,7 @@ function Toast({ toast, onClose }) {
   return (
     <div className={`toast ${toast.error ? "error" : ""}`} role="status">
       <span className="toast-symbol">
-        {toast.error ? <ShieldCheck size={19} /> : <Cookie size={19} />}
+        {toast.error ? <ShieldCheck size={22} /> : <CookieIcon size={26} />}
       </span>
       <p>{toast.message}</p>
       <button
@@ -123,7 +154,13 @@ export default function App() {
     [startupError, setStartupError] = useState("");
   const [toasts, setToasts] = useState([]),
     [notifications, setNotifications] = useState([]),
-    [panel, setPanel] = useState(false);
+    [panel, setPanel] = useState(false),
+    [treats, setTreats] = useState(0),
+    [shortCodes, setShortCodes] = useState(false);
+  const pollNow = useRef(() => {});
+  // Vlastita skeniranja: poruka treba samo ako je korisnik otišao prije potvrde.
+  const ownScans = useRef(new Set()),
+    leftWaiting = useRef(false);
   const seen = useRef(new Set());
   const notify = useCallback(
     (message, error = false) =>
@@ -157,6 +194,18 @@ export default function App() {
   }, [boot]);
   useEffect(() => {
     seen.current = new Set();
+    ownScans.current = new Set();
+    leftWaiting.current = false;
+    setTreats(0);
+    setShortCodes(false);
+    if (!user?.id) return;
+    let active = true;
+    api("/qr/info")
+      .then((info) => active && setShortCodes(secondsLeft(info) !== null))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [user?.id]);
   useEffect(() => {
     if (!user?.id) return;
@@ -168,12 +217,33 @@ export default function App() {
       try {
         const list = await api("/notifications/unread");
         if (stopped) return;
-        for (const n of list)
-          if (!seen.current.has(n.id)) {
-            seen.current.add(n.id);
-            notify(n.message);
-          }
+        // Profil prije keksa: stanje na ekranu nikad ne padne ispod stvarnog.
         await refresh();
+        if (stopped) return;
+        // Vlastito skeniranje i kupnja već imaju poruku na svom ekranu.
+        const late = new Set();
+        for (const n of list)
+          if (n.type === "QR_SCANNED_SCANNER" && !ownScans.current.has(n.id)) {
+            ownScans.current.add(n.id);
+            if (leftWaiting.current) late.add(n.id);
+          }
+        if (late.size) leftWaiting.current = false;
+        const rewards = list.filter(
+          (n) =>
+            (n.type === "QR_SCANNED_OWNER" || late.has(n.id)) &&
+            !seen.current.has(n.id),
+        );
+        const fed = lastFed(user.id);
+        let won = 0;
+        for (const n of rewards) {
+          seen.current.add(n.id);
+          notify(n.message);
+          if (n.id > fed) won += n.pointsDelta;
+        }
+        if (won > 0) {
+          saveFed(user.id, Math.max(...rewards.map((n) => n.id)));
+          setTreats((t) => t + won);
+        }
       } catch (e) {
         if (!stopped && e.status === 401) {
           setUser(null);
@@ -184,6 +254,7 @@ export default function App() {
       }
     };
     poll();
+    pollNow.current = poll;
     const id = setInterval(poll, 5000);
     return () => {
       stopped = true;
@@ -232,20 +303,32 @@ export default function App() {
     return (
       <div className="loading-screen">
         <Brand />
-        <span className="loading-paw">🐾</span>
-        <p>Budimo tvoju macu…</p>
+
+        <p>Budimo macu…</p>
       </div>
     );
   if (startupError)
     return (
       <div className="loading-screen">
         <Brand />
-        <h1>Veza se malo odmorila.</h1>
+        <h1>Nema veze s poslužiteljem</h1>
         <p role="alert">{startupError}</p>
         <button className="primary" onClick={boot}>
           Pokušaj ponovno
         </button>
       </div>
+    );
+  if (path === "/info")
+    return (
+      <>
+        <header className="public-header">
+          <Brand />
+        </header>
+        <InfoPage
+          signedIn={!!user}
+          onBack={() => navigate(user ? "/settings" : "/login")}
+        />
+      </>
     );
   if (scanMatch)
     return (
@@ -253,7 +336,7 @@ export default function App() {
         <header className="public-header">
           <Brand />
           <button className="text-button" onClick={() => navigate("/")}>
-            {user ? "Moja maca" : "Prijava"} <ArrowRight size={16} />
+            {user ? "Moja maca" : "Prijava"}
           </button>
         </header>
         <ScanPage
@@ -261,6 +344,7 @@ export default function App() {
           user={user}
           navigate={navigate}
           refresh={refresh}
+          onLeaveWaiting={() => (leftWaiting.current = true)}
         />
         {toastStack}
       </>
@@ -285,15 +369,17 @@ export default function App() {
         : path === "/settings"
           ? "settings"
           : "home";
+  // Dok maca jede, stanje raste zalogaj po zalogaj.
+  const shownCookies =
+    active === "home" ? Math.max(0, user.cookies - treats) : user.cookies;
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <Brand />
-        <div className="sidebar-label">TVOJ MALI SVIJET</div>
         <nav>
           {[
             ["home", "/", House, "Moja maca"],
-            ["qr", "/qr", QrCode, "Druženje uživo"],
+            ["qr", "/qr", QrCode, "Susret"],
             ["shop", "/shop", ShoppingBag, "Trgovina"],
             ["settings", "/settings", Settings, "Moj račun"],
           ].map(([key, url, Icon, label]) => (
@@ -304,22 +390,16 @@ export default function App() {
             >
               <Icon size={20} />
               {label}
-              {key === "qr" && <span className="nav-dot" />}
             </button>
           ))}
         </nav>
-        <div className="sidebar-note">
-          <Heart size={20} />
-          <p>Druženje po tvojoj mjeri.</p>
-          <span>Bez pritiska. Bez obvezne lokacije. Samo lijepi trenuci.</span>
-        </div>
         <div className="sidebar-bottom">
           <span className="avatar">
             {user.username.slice(0, 1).toUpperCase()}
           </span>
           <div>
             <b>{user.username}</b>
-            <span>Ti i {user.petName}</span>
+            <span>maca {user.petName}</span>
           </div>
           <button
             className="icon-button"
@@ -330,24 +410,17 @@ export default function App() {
           </button>
         </div>
       </aside>
+      {shortCodes && (
+        <PendingMeeting notify={notify} onDecided={() => pollNow.current()} />
+      )}
       <main className="workspace">
         <header className="topbar">
-          <span className="breadcrumb">
-            Tvoj kutak <span>/</span>{" "}
-            {
-              {
-                home: "Moja maca",
-                qr: "Druženje uživo",
-                shop: "Trgovina",
-                settings: "Moj račun",
-              }[active]
-            }
-          </span>
+          <Brand />
           <div className="topbar-actions">
             <span className="cookie-pill">
-              <Cookie size={18} />
-              <b>{user.cookies}</b>
-              <span>keksića</span>
+              <CookieIcon size={24} />
+              <b>{shownCookies}</b>
+              <span className="sr-only">{cookieWord(shownCookies)}</span>
             </span>
             <button
               className="notification-button"
@@ -355,7 +428,7 @@ export default function App() {
               aria-expanded={panel}
               onClick={openNotifications}
             >
-              <Bell size={20} />
+              <Bell size={24} />
               {user.unreadNotificationsCount > 0 && (
                 <i>{user.unreadNotificationsCount}</i>
               )}
@@ -374,15 +447,14 @@ export default function App() {
                 <X size={18} />
               </button>
             </div>
-            <p className="muted small">
-              Otvaranjem panela označene su kao pročitane.
-            </p>
             {notifications.length === 0 ? (
-              <p className="empty">Tvoja maca još nema novosti. 🐾</p>
+              <p className="empty">
+                Još nema obavijesti. Stići će kad netko potvrdi susret s tobom.
+              </p>
             ) : (
               notifications.map((n) => (
                 <article key={n.id}>
-                  <Cookie size={18} />
+                  <CookieIcon size={26} />
                   <div>
                     <p>{n.message}</p>
                     <time>{new Date(n.createdAt).toLocaleString("hr-HR")}</time>
@@ -392,13 +464,34 @@ export default function App() {
             )}
           </section>
         )}
-        {active === "home" && <HomePage user={user} navigate={navigate} />}
-        {active === "qr" && <QrPage user={user} notify={notify} />}
+        {active === "home" && (
+          <HomePage
+            user={user}
+            navigate={navigate}
+            cookies={shownCookies}
+            treats={treats}
+            onEaten={(n) => setTreats((t) => Math.max(0, t - n))}
+          />
+        )}
+        {active === "qr" && (
+          <QrPage
+            user={user}
+            notify={notify}
+            navigate={navigate}
+            startScanning={route.includes("skeniraj")}
+          />
+        )}
         {active === "shop" && (
           <ShopPage user={user} refresh={refresh} notify={notify} />
         )}
         {active === "settings" && (
-          <SettingsPage user={user} setUser={setUser} notify={notify} />
+          <SettingsPage
+            user={user}
+            setUser={setUser}
+            notify={notify}
+            navigate={navigate}
+            logout={logout}
+          />
         )}
         {import.meta.env.DEV && (
           <details className="dev-tools">
@@ -494,52 +587,36 @@ function AuthPage({ register, navigate, onAuth, route }) {
     <div className="auth-page">
       <section className="auth-story">
         <Brand />
-        <div className="auth-intro">
-          <span className="eyebrow">MANJE SKROLANJA. VIŠE DRUŽENJA.</span>
-          <h1>
-            Lijepi trenuci.
-            <br />
-            Sretna <span>maca.</span>
-          </h1>
-          <p>
-            Malo vremena s prijateljima, malo keksića za macu. Sve u tvom ritmu.
-          </p>
-        </div>
+        <h1>Susret s prijateljem obilježi nagradom!</h1>
+        <p>Skeniraj prijateljev QR-kod kako bi svatko dobio keks za macu.</p>
         <CatRoom compact />
-        <div className="auth-note">
-          <ShieldCheck size={17} />
-          <span>Lokacija je uvijek tvoj izbor.</span>
-          <span className="auth-sparkle">✦</span>
-        </div>
       </section>
       <section className="auth-form-side">
-        <div className="auth-top">
-          {register ? "Već imaš račun?" : "Još nemaš račun?"}{" "}
-          <button
-            className="text-button"
-            onClick={() => switchTo(register ? "/login" : "/register")}
-          >
-            {register ? "Prijavi se" : "Pridruži se"} <ArrowRight size={15} />
-          </button>
-        </div>
         <div className="auth-form-wrap">
-          <span className="mini-paw">
-            <PawPrint size={24} />
-          </span>
-          <span className="eyebrow">TVOJA MACA TE ČEKA</span>
-          <h2>
-            {register
-              ? "Početak jednog prijateljstva."
-              : "Lijepo te ponovno vidjeti."}
-          </h2>
-          <p className="muted">
-            {register
-              ? "Napravi svoj kutak za druženje."
-              : "Prijavi se i zaviri u svoj mali svijet."}
+          <h2>{register ? "Napravi račun" : "Prijavi se"}</h2>
+          <p className="auth-switch">
+            {register ? "Već imaš račun?" : "Još nemaš račun?"}{" "}
+            <button
+              className="text-button"
+              onClick={() => switchTo(register ? "/login" : "/register")}
+            >
+              {register ? "Idi na prijavu" : "Registriraj se"}
+            </button>
           </p>
+          <div className="notice">
+            <ShieldCheck size={22} />
+            <p>
+              Unpinned je studentski eksperiment. Spremamo podatke o računu i
+              potvrđenim susretima, ne tražimo lokaciju, a račun možeš obrisati
+              kad god želiš.{" "}
+              <button className="text-button" onClick={() => navigate("/info")}>
+                Pročitaj sve o podacima
+              </button>
+            </p>
+          </div>
           <GoogleButton onCredential={google} />
           <div className="divider">
-            <span>ili nastavi emailom</span>
+            <span>ili lozinkom</span>
           </div>
           <form onSubmit={submit} key={register ? "register" : "login"}>
             <fieldset disabled={busy}>
@@ -566,11 +643,10 @@ function AuthPage({ register, navigate, onAuth, route }) {
                       maxLength={30}
                       pattern="[A-Za-z0-9_]{3,30}"
                       autoComplete="username"
-                      placeholder="npr. sasha_maca"
+                      placeholder="npr. maca_123"
                     />
                     <span className="field-hint">
-                      3–30 slova A–Z, znamenki ili _ · možeš ga kasnije
-                      promijeniti
+                      3 do 30 znakova: slova A–Z, brojke i _
                     </span>
                   </label>
                 </>
@@ -588,6 +664,7 @@ function AuthPage({ register, navigate, onAuth, route }) {
               )}
               <PasswordField
                 autoComplete={register ? "new-password" : "current-password"}
+                hint={register ? "Najmanje 10 znakova" : ""}
               />
               {register && (
                 <>
@@ -604,9 +681,13 @@ function AuthPage({ register, navigate, onAuth, route }) {
                       placeholder="Mica (ili ime po tvom izboru)"
                     />
                   </label>
-                  <span className="field-hint">
-                    Lozinka: najmanje 10 znakova, najviše 72 UTF-8 bajta.
-                  </span>
+                  <label className="check">
+                    <input type="checkbox" name="informed" required />
+                    <span>
+                      Znam da sudjelujem u studentskom eksperimentu i koje se
+                      podatke sprema.
+                    </span>
+                  </label>
                 </>
               )}
               {error && (
@@ -618,156 +699,161 @@ function AuthPage({ register, navigate, onAuth, route }) {
                 {busy
                   ? "Samo trenutak…"
                   : register
-                    ? "Stvori moj račun"
+                    ? "Napravi račun"
                     : "Prijavi se"}
-                <ArrowRight size={18} />
               </button>
             </fieldset>
           </form>
           {!register && (
             <p className="login-help">
-              Račun je napravljen Googleom? Koristi Google gumb. Za prijavu
-              lozinkom najprije je postavi u svom računu.
+              Račun je napravljen Googleom? Prijavi se Google gumbom. Lozinku
+              možeš dodati kasnije, u Mom računu.
             </p>
           )}
-          <div className="auth-trust">
-            <Heart size={15} /> Bez pritiska. Maca će biti tu i nakon pauze.
-          </div>
         </div>
-        <footer>UNPINNED · VIŠE TRENUTAKA ZAJEDNO</footer>
       </section>
     </div>
   );
 }
-function HomePage({ user, navigate }) {
+function HomePage({ user, navigate, cookies, treats, onEaten }) {
   return (
-    <div className="page-content">
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">MALI TRENUTAK ZA TEBE</span>
-          <h1>
-            Bok, {user.username} <span className="wave">☀</span>
-          </h1>
-          <p className="muted">
-            {user.petName} je sretna što si tu. Što ćemo danas?
+    <div className="page-content home">
+      <h1>Bok, {user.username}</h1>
+      <CatRoom
+        name={user.petName}
+        decorations={user.equippedDecorations}
+        treats={treats}
+        onEaten={onEaten}
+      />
+      <section className="home-side">
+        <div className="balance">
+          <CookieIcon size={54} />
+          <p>
+            <b key={cookies}>{cookies}</b>
+            <span>{cookieWord(cookies)} za trgovinu</span>
           </p>
         </div>
-        <span className="soft-tag">
-          <span /> U tvom ritmu
-        </span>
-      </div>
-      <div className="home-grid">
-        <section className="room-card">
-          <div className="section-heading">
-            <div>
-              <h2>{user.petName}in mali svijet</h2>
-              <p className="muted small">Tvoj kutak za male radosti.</p>
-            </div>
-            <span className="small muted">DOM, SLATKI DOM</span>
-          </div>
-          <CatRoom name={user.petName} decorations={user.equippedDecorations} />
-          <div className="room-footer">
-            <span>
-              <Heart size={17} /> Uvijek sretna da te vidi.
-            </span>
-            <button className="text-button" onClick={() => navigate("/shop")}>
-              Uredi sobu <ArrowRight size={16} />
-            </button>
-          </div>
-        </section>
-        <aside className="home-side">
-          <section className="balance-card">
-            <span className="eyebrow">TVOJI KEKSIĆI</span>
-            <div className="balance-number">
-              <Cookie size={34} />
-              {user.cookies}
-            </div>
-            <p>Male nagrade za lijepe trenutke.</p>
-            <button className="secondary" onClick={() => navigate("/shop")}>
-              Zaviri u trgovinu <ShoppingBag size={16} />
-            </button>
-          </section>
-          <section className="meet-card">
-            <span className="round-icon">
-              <QrCode size={24} />
-            </span>
-            <h2>Vidimo se uživo?</h2>
-            <p>
-              Pokaži svoj QR prijatelju i zabilježite lijep trenutak zajedno.
-            </p>
-            <button className="primary" onClick={() => navigate("/qr")}>
-              Moj QR kod <ArrowRight size={17} />
-            </button>
-            <span className="small muted">
-              Dijeljenje lokacije nije potrebno.
-            </span>
-          </section>
-        </aside>
-      </div>
-      <div className="bottom-note">
-        <span>✦</span>
-        <div>
-          <b>Prijateljstvo nema dnevnu kvotu.</b>
-          <p>Odmori kad želiš. Tvoja maca ne gubi ništa dok te nema.</p>
+        <div className="actions">
+          <button className="primary" onClick={() => navigate("/qr?skeniraj")}>
+            <Camera size={20} /> Skeniraj prijateljev kod
+          </button>
+          <button className="secondary" onClick={() => navigate("/qr")}>
+            <QrCode size={20} /> Pokaži moj kod
+          </button>
         </div>
-      </div>
+        <p className="muted">
+          {user.equippedDecorations.length === 0
+            ? `${user.petName} još nema ništa u sobi. Osvojenim keksima možeš joj kupiti igračke i namještaj.`
+            : `${user.petName} te čeka i kad napraviš pauzu. Ništa se ne gubi.`}
+        </p>
+      </section>
     </div>
   );
 }
-function QrPage({ user, notify }) {
+function QrPage({ user, notify, navigate, startScanning }) {
   const [image, setImage] = useState(""),
     [error, setError] = useState(""),
-    [code, setCode] = useState("");
-  useEffect(() => {
-    let url,
-      active = true;
-    fetch("/api/qr/image", { credentials: "same-origin" })
-      .then(async (r) => {
-        if (!r.ok) throw new Error("QR kod nije dostupan.");
-        return r.blob();
-      })
-      .then((blob) => {
-        url = URL.createObjectURL(blob);
-        if (active) setImage(url);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
+    [code, setCode] = useState(""),
+    [scanning, setScanning] = useState(startScanning);
+  const [info, setInfo] = useState(null),
+    [left, setLeft] = useState(null);
+  const working = useRef(false),
+    alive = useRef(true);
+  const load = useCallback(async (renew) => {
+    if (working.current) return;
+    working.current = true;
+    setError("");
+    try {
+      const next = renew
+        ? await api("/qr/regenerate", { method: "POST" })
+        : await api("/qr/info");
+      const r = await fetch("/api/qr/image", {
+        credentials: "same-origin",
+        cache: "no-store",
       });
+      if (!r.ok) throw new Error("QR-kod nije dostupan.");
+      const url = URL.createObjectURL(await r.blob());
+      if (!alive.current) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      setImage(url);
+      setInfo({ ...next, loadedAt: Date.now() });
+      setLeft(secondsLeft(next));
+    } catch (e) {
+      if (alive.current) setError(e.message);
+    } finally {
+      working.current = false;
+    }
+  }, []);
+  useEffect(() => {
+    alive.current = true;
+    load(false);
     return () => {
-      active = false;
-      if (url) URL.revokeObjectURL(url);
+      alive.current = false;
     };
-  }, [user.qrCodeToken]);
-  const shareUrl = window.location.origin + "/scan/" + user.qrCodeToken;
+  }, [load]);
+  useEffect(() => () => image && URL.revokeObjectURL(image), [image]);
+  // Računa se od trenutka učitavanja, pa je točno i nakon zaključanog zaslona.
+  useEffect(() => {
+    const total = secondsLeft(info);
+    if (total === null) return;
+    const id = setInterval(
+      () =>
+        setLeft(
+          Math.max(0, total - Math.floor((Date.now() - info.loadedAt) / 1000)),
+        ),
+      500,
+    );
+    return () => clearInterval(id);
+  }, [info]);
+  const expired = left === 0;
+  const token = info?.qrCodeToken || user.qrCodeToken;
+  const shareUrl = window.location.origin + "/scan/" + token;
   function openCode(e) {
     e.preventDefault();
-    try {
-      const url = new URL(code, window.location.origin);
-      const match = url.pathname.match(/^\/scan\/([a-zA-Z0-9-]+)$/);
-      if (!match) throw new Error();
-      window.location.assign("/scan/" + match[1]);
-    } catch {
-      notify("Unesi poveznicu oblika /scan/… iz prijateljeva QR koda.", true);
-    }
+    const token = scanToken(code);
+    if (token) navigate("/scan/" + token);
+    else notify("To nije Unpinned poveznica. Treba sadržavati /scan/.", true);
   }
   return (
-    <div className="page-content">
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">MANJE EKRANA, VIŠE ZAJEDNO</span>
-          <h1>Jedan kod. Lijep trenutak.</h1>
-          <p className="muted">
-            Zabilježite susret kad ste zajedno, ako to želite.
-          </p>
-        </div>
+    <div className="page-content narrow">
+      <h1>Susret uživo</h1>
+      <p className="muted">
+        Dovoljno je da jedno od vas skenira kod onog drugog. Svatko dobiva 3
+        keksa.
+      </p>
+      <div className="tabs" role="group" aria-label="Način potvrde susreta">
+        <button aria-pressed={!scanning} onClick={() => setScanning(false)}>
+          <QrCode size={20} /> Moj kod
+        </button>
+        <button aria-pressed={scanning} onClick={() => setScanning(true)}>
+          <Camera size={20} /> Skeniraj
+        </button>
       </div>
-      <div className="qr-grid">
+      {scanning ? (
         <section className="qr-card">
-          <span className="soft-tag">
-            {user.username} + {user.petName}
-          </span>
+          <QrScanner onToken={(token) => navigate("/scan/" + token)} />
+          <form onSubmit={openCode}>
+            <label>
+              Ili zalijepi prijateljevu poveznicu
+              <input
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+                maxLength={500}
+              />
+            </label>
+            <button className="secondary" type="submit">
+              Otvori susret
+            </button>
+          </form>
+        </section>
+      ) : (
+        <section className="qr-card">
           <div className="qr-frame">
-            {image ? (
+            {image && !expired ? (
               <img
                 src={image}
                 alt={`QR kod za susret s korisnikom ${user.username}`}
@@ -775,13 +861,50 @@ function QrPage({ user, notify }) {
                 height="260"
               />
             ) : (
-              <p role="status">{error || "Pripremamo QR kod…"}</p>
+              <p role="status">
+                {error ||
+                  (expired ? "Ovaj kod je istekao." : "Pripremamo QR-kod…")}
+              </p>
             )}
           </div>
-          <h2>Pokaži prijatelju ovaj kod</h2>
-          <p className="muted">Prijatelj ga može otvoriti kamerom mobitela.</p>
+          {left !== null && (
+            <div className="qr-timer">
+              <p>
+                {expired ? (
+                  "Napravi novi kod za susret."
+                ) : (
+                  <>
+                    Kod vrijedi još{" "}
+                    <b>
+                      {Math.floor(left / 60)}:
+                      {String(left % 60).padStart(2, "0")}
+                    </b>
+                  </>
+                )}
+              </p>
+              <span className="qr-timer-bar" aria-hidden="true">
+                <i style={{ width: `${Math.min(100, (left / 120) * 100)}%` }} />
+              </span>
+              <button
+                className={expired ? "primary" : "secondary"}
+                onClick={() => load(true)}
+              >
+                <RefreshCw size={18} /> Novi kod
+              </button>
+            </div>
+          )}
+          {error && left === null && (
+            <button className="secondary" onClick={() => load(false)}>
+              Pokušaj ponovno
+            </button>
+          )}
+          <p>
+            Prijatelj bez računa može ga otvoriti običnom kamerom mobitela. Tada
+            ti dobivaš 1 keks.
+          </p>
           <button
             className="secondary"
+            disabled={expired}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(shareUrl);
@@ -791,7 +914,7 @@ function QrPage({ user, notify }) {
               }
             }}
           >
-            <Copy size={16} /> Kopiraj poveznicu
+            <Copy size={18} /> Kopiraj poveznicu
           </button>
           <input
             className="share-url"
@@ -800,69 +923,86 @@ function QrPage({ user, notify }) {
             aria-label="Poveznica za susret"
           />
         </section>
-        <section className="steps-card">
-          <h2>Kako funkcionira?</h2>
-          {[
-            ["Pokaži svoj QR", "Prijatelj otvori kod kamerom svog mobitela."],
-            [
-              "Potvrdite druženje",
-              "Na otvorenoj stranici prijatelj potvrđuje susret.",
-            ],
-            [
-              "Mali trenutak, mali keksići",
-              "Prijavljeni prijatelji dobivaju po 3 keksića. Kad potvrdi gost, ti dobivaš 1.",
-            ],
-          ].map(([title, text], i) => (
-            <div className="step" key={title}>
-              <span>{i + 1}</span>
-              <div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </div>
-            </div>
-          ))}
-          <div className="privacy-note">
-            <ShieldCheck size={22} />
-            <p>
-              Bez obvezne lokacije. QR potvrda ne provjerava fizičku blizinu.
-            </p>
-          </div>
-          <form onSubmit={openCode}>
-            <label>
-              Imaš prijateljevu poveznicu?
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="Zalijepi /scan/… poveznicu"
-                required
-                maxLength={500}
-              />
-            </label>
-            <button className="secondary" type="submit">
-              Otvori potvrdu <ArrowRight size={16} />
-            </button>
-          </form>
-        </section>
-      </div>
+      )}
+      <p className="muted">
+        Lokacija se ne traži. S istom osobom susret možeš potvrditi jednom u dva
+        sata.
+      </p>
     </div>
   );
 }
-function ScanPage({ token, user, navigate, refresh }) {
+function ScanPage({ token, user, navigate, refresh, onLeaveWaiting }) {
   const [preview, setPreview] = useState(null),
     [error, setError] = useState(""),
     [result, setResult] = useState(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [treats, setTreats] = useState(0),
+    [waiting, setWaiting] = useState(null),
+    [over, setOver] = useState(false);
+  const ownerPetName = preview?.ownerPetName;
+  // Čekamo da druga osoba potvrdi susret. `waiting` je stanje keksa prije skeniranja.
+  useEffect(() => {
+    if (waiting === null) return;
+    let stopped = false,
+      timer;
+    const reward = async (points) => {
+      const { cookies } = await refresh();
+      const won = points > 0 ? points : cookies - waiting;
+      if (stopped || won <= 0) return false;
+      setResult({
+        ownerPetName,
+        scannerPointsAwarded: won,
+        scannerNewBalance: cookies,
+      });
+      setTreats(won);
+      setWaiting(null);
+      return true;
+    };
+    const end = (message) => {
+      setError(message);
+      setOver(true);
+      setWaiting(null);
+    };
+    const poll = async () => {
+      try {
+        const data = await api("/qr/status/" + token);
+        if (stopped) return;
+        const status = meetingStatus(data);
+        if (status === "approved") {
+          if (await reward(data.scannerPointsAwarded)) return;
+        } else if (status === "rejected")
+          return end("Druga osoba nije potvrdila susret.");
+        else if (status === "expired")
+          return end("Vrijeme za potvrdu je isteklo. Skeniraj novi kod.");
+      } catch (e) {
+        if (stopped) return;
+        // 410: kod je istekao ili je već iskorišten, pa odlučuje stanje keksa.
+        if (e.status === 410 || e.status === 404) {
+          if (!(await reward().catch(() => false)) && !stopped) end(e.message);
+          return;
+        }
+      }
+      if (!stopped) timer = setTimeout(poll, 2000);
+    };
+    poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [waiting, token, refresh, ownerPetName]);
   useEffect(() => {
     let active = true;
     setError("");
+    setOver(false);
     setPreview(null);
     api("/qr/public/" + token)
       .then((p) => {
         if (active) setPreview(p);
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (!active) return;
+        setError(e.message);
+        setOver(true);
       });
     return () => {
       active = false;
@@ -881,93 +1021,160 @@ function ScanPage({ token, user, navigate, refresh }) {
         method: "POST",
         body: { guestDeviceId: id },
       });
+      if (user && awaitsApproval(r)) {
+        setWaiting(user.cookies);
+        return;
+      }
       setResult(r);
-      if (user) await refresh();
+      setTreats(user ? r.scannerPointsAwarded : r.ownerPointsAwarded);
+      if (user) refresh().catch(() => {}); // susret je već potvrđen
     } catch (e) {
       setError(e.message);
+      if (e.status === 410) setOver(true);
     } finally {
       setBusy(false);
     }
   }
   const next = "?next=" + encodeURIComponent("/scan/" + token);
+  const own =
+    !!user &&
+    (user.qrCodeToken === token || user.username === preview?.ownerUsername);
+  const won = result
+    ? user
+      ? result.scannerPointsAwarded
+      : result.ownerPointsAwarded
+    : 0;
+  const petName = user ? user.petName : preview?.ownerPetName;
   return (
     <main className="scan-page">
-      <section className="scan-card">
-        <span className="round-icon">
-          {result ? <Check size={30} /> : <Heart size={30} />}
-        </span>
-        <span className="eyebrow">LIJEPO JE BITI ZAJEDNO</span>
-        <h1>{result ? "Trenutak je zabilježen!" : "Potvrdimo druženje."}</h1>
-        {preview && !result && (
-          <p>
-            Tu su <b>{preview.ownerUsername}</b> i maca{" "}
-            <b>{preview.ownerPetName}</b>. Potvrdi susret ako ste se družili
-            uživo.
+      <div className="scan-cat">
+        <Cat
+          name={petName}
+          treats={treats}
+          onEaten={(n) => setTreats((t) => Math.max(0, t - n))}
+        />
+        {petName && <p className="name-plate">{petName}</p>}
+      </div>
+      {waiting !== null ? (
+        <>
+          <h1>Još samo potvrda</h1>
+          <p role="status">
+            {preview.ownerUsername} na svom mobitelu treba potvrditi susret.
+            Keksi stižu odmah nakon toga.
           </p>
-        )}
-        {!preview && !error && <p>Učitavanje…</p>}
-        {result ? (
+          <button
+            className="secondary"
+            onClick={() => {
+              onLeaveWaiting();
+              navigate("/");
+            }}
+          >
+            Ne čekaj, natrag mojoj maci
+          </button>
+        </>
+      ) : result ? (
+        <>
+          <h1>Susret je potvrđen!</h1>
+          <p className="scan-reward">
+            <CookieIcon size={34} />
+            {user ? (
+              <span>
+                <b>{result.scannerNewBalance - treats}</b>{" "}
+                {cookieWord(result.scannerNewBalance - treats)}
+              </span>
+            ) : (
+              <span>
+                +{won} {cookieWord(won)}
+              </span>
+            )}
+          </p>
+          <p>
+            {user
+              ? `${user.petName} i ${result.ownerPetName} dobile su po ${won} ${cookieWord(won)}.`
+              : `Maca ${result.ownerPetName} dobila je ${won} ${cookieWord(won)}. Hvala ti!`}
+          </p>
+          {user ? (
+            <button className="primary" onClick={() => navigate("/")}>
+              Natrag mojoj maci
+            </button>
+          ) : (
+            <>
+              <button className="primary" onClick={() => navigate("/register")}>
+                Želim svoju macu
+              </button>
+              <p className="muted">
+                S računom pri idućem susretu oboje dobivate po 3 keksa.
+              </p>
+            </>
+          )}
+        </>
+      ) : (
+        preview &&
+        !over && (
           <>
-            <p>{result.message}</p>
-            <div className="scan-reward">
-              <Cookie size={28} /> +
-              {user ? result.scannerPointsAwarded : result.ownerPointsAwarded}{" "}
-              keksića {user ? "za tvoju macu" : "za prijateljevu macu"}
-            </div>
+            <h1>
+              {own
+                ? "Ovo je tvoj kod"
+                : `Družiš se s: ${preview.ownerUsername}?`}
+            </h1>
+            <p>
+              {own
+                ? "Pokaži ga prijatelju da ga skenira."
+                : user
+                  ? "Potvrdi ako ste se našli uživo. Svatko dobiva 3 keksa."
+                  : `Potvrdi ako ste se našli uživo. Maca ${preview.ownerPetName} dobiva keks.`}
+            </p>
+            {own ? (
+              <button className="primary" onClick={() => navigate("/qr")}>
+                Otvori moj kod
+              </button>
+            ) : (
+              <button className="primary" disabled={busy} onClick={confirm}>
+                <Check size={20} />
+                {busy
+                  ? "Potvrđujemo…"
+                  : user
+                    ? "Da, družimo se"
+                    : "Potvrdi kao gost"}
+              </button>
+            )}
             {!user && (
               <>
-                <p>I ti možeš imati svoju macu. Račun nije uvjet za potvrdu.</p>
                 <button
-                  className="primary"
-                  onClick={() => navigate("/register")}
-                >
-                  Upoznaj svoju macu <ArrowRight size={17} />
-                </button>
-              </>
-            )}
-            <button className="text-button" onClick={() => navigate("/")}>
-              {user ? "Natrag mojoj maci" : "Na početnu"}{" "}
-              <ArrowRight size={16} />
-            </button>
-          </>
-        ) : (
-          preview && (
-            <>
-              <div className="privacy-note">
-                <ShieldCheck size={20} />
-                <p>Lokacija se ne traži. Potvrda je dobrovoljna.</p>
-              </div>
-              <button
-                className="primary"
-                disabled={busy || user?.qrCodeToken === token}
-                onClick={confirm}
-              >
-                {user?.qrCodeToken === token
-                  ? "Ovo je tvoj QR kod"
-                  : busy
-                    ? "Potvrđujemo…"
-                    : user
-                      ? "Da, družili smo se"
-                      : "Potvrdi kao gost"}
-                <Check size={18} />
-              </button>
-              {!user && (
-                <button
-                  className="text-button"
+                  className="secondary"
                   onClick={() => navigate("/login" + next)}
                 >
-                  Imam račun · prijavi me prije potvrde
+                  Imam račun, prijavi me
                 </button>
-              )}
-            </>
-          )
-        )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
+                <p className="muted">
+                  Ovo je studentski eksperiment. Za goste spremamo samo
+                  hashiranu oznaku uređaja, bez lokacije.{" "}
+                  <button
+                    className="text-button"
+                    onClick={() => navigate("/info")}
+                  >
+                    Više o podacima
+                  </button>
+                </p>
+              </>
+            )}
+          </>
+        )
+      )}
+      {!preview && !error && <p role="status">Učitavanje…</p>}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {over && !result && (
+        <button
+          className="primary"
+          onClick={() => navigate(user ? "/qr?skeniraj" : "/login")}
+        >
+          {user ? "Skeniraj novi kod" : "Idi na prijavu"}
+        </button>
+      )}
     </main>
   );
 }
@@ -978,7 +1185,7 @@ function ShopPage({ user, refresh, notify }) {
   const load = useCallback(
     () =>
       api("/shop/decorations")
-        .then(setItems)
+        .then((list) => setItems(list.map(itemText)))
         .catch((e) => setError(e.message)),
     [],
   );
@@ -990,7 +1197,7 @@ function ShopPage({ user, refresh, notify }) {
     try {
       if (item.owned) {
         await api(`/shop/my-decorations/${item.id}/toggle`, { method: "PUT" });
-        notify(item.equipped ? "Predmet je spremljen." : "Predmet je u sobi!");
+        notify(item.equipped ? "Predmet je spremljen." : "Predmet je u sobi.");
       } else {
         await api("/shop/buy/" + item.id, { method: "POST" });
         notify(`${item.name} je sada u tvojoj sobi!`);
@@ -1005,24 +1212,17 @@ function ShopPage({ user, refresh, notify }) {
   return (
     <div className="page-content">
       <div className="page-heading">
-        <div>
-          <span className="eyebrow">MALE STVARI, VELIKA RADOST</span>
-          <h1>Nešto lijepo za {user.petName}.</h1>
-          <p className="muted">
-            Uredi mali svijet keksićima iz stvarnog svijeta.
-          </p>
-        </div>
-        <span className="cookie-pill">
-          <Cookie size={19} />
-          {user.cookies} keksića
-        </span>
+        <h1>Trgovina</h1>
+        <p className="muted">
+          Kupljeni predmeti stoje u sobi. Spremi ih ili vrati kad god želiš.
+        </p>
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="shop-grid">
         {items.map((item) => (
           <article className="shop-item" key={item.id}>
             <div className="item-art">
-              {itemIcons[item.code] || "🧶"}
+              <Decor code={item.code} />
               {item.owned && (
                 <span className="owned-tag">
                   <Check size={13} /> Tvoje
@@ -1034,7 +1234,7 @@ function ShopPage({ user, refresh, notify }) {
               <p>{item.description}</p>
               <div className="item-bottom">
                 <span>
-                  <Cookie size={16} />
+                  <CookieIcon size={22} />
                   {item.priceCookies}
                 </span>
                 <button
@@ -1049,10 +1249,10 @@ function ShopPage({ user, refresh, notify }) {
                     ? "Trenutak…"
                     : item.owned
                       ? item.equipped
-                        ? "Spremi"
-                        : "Postavi"
+                        ? "Spremi iz sobe"
+                        : "Stavi u sobu"
                       : user.cookies < item.priceCookies
-                        ? "Još malo keksića"
+                        ? missing(item.priceCookies - user.cookies)
                         : "Kupi"}
                 </button>
               </div>
@@ -1063,7 +1263,7 @@ function ShopPage({ user, refresh, notify }) {
     </div>
   );
 }
-function SettingsPage({ user, setUser, notify }) {
+function SettingsPage({ user, setUser, notify, navigate, logout }) {
   const [busy, setBusy] = useState(false),
     [linkPassword, setLinkPassword] = useState("");
   async function renamePet(e) {
@@ -1143,6 +1343,29 @@ function SettingsPage({ user, setUser, notify }) {
       setBusy(false);
     }
   }
+  async function removeAccount(e) {
+    e.preventDefault();
+    const confirmation = new FormData(e.currentTarget).get("confirmation");
+    if (!window.confirm("Trajno obrisati račun i sve podatke?")) return;
+    setBusy(true);
+    try {
+      await api("/auth/delete-account", {
+        method: "POST",
+        body: { confirmation },
+      });
+      try {
+        localStorage.removeItem(fedKey(user.id));
+      } catch {
+        /* nije spremljeno */
+      }
+      setUser(null);
+      navigate("/login");
+      notify("Račun i podaci su obrisani.");
+    } catch (e) {
+      notify(e.message, true);
+      setBusy(false);
+    }
+  }
   async function link(credential) {
     if (busy) return;
     setBusy(true);
@@ -1164,21 +1387,11 @@ function SettingsPage({ user, setUser, notify }) {
   return (
     <div className="page-content">
       <div className="page-heading">
-        <div>
-          <span className="eyebrow">SVE PO TVOME</span>
-          <h1>Tvoj račun.</h1>
-          <p className="muted">
-            Jedna maca, jedan račun — više načina prijave.
-          </p>
-        </div>
+        <h1>Moj račun</h1>
       </div>
       <div className="settings-grid">
         <section className="settings-card">
-          <h2>Kako se zove tvoja maca?</h2>
-          <p className="muted">
-            Ime mace je odvojeno od tvog korisničkog imena. Možeš ga promijeniti
-            kad god želiš, bez obzira na način prijave.
-          </p>
+          <h2>Ime mace</h2>
           <form onSubmit={renamePet}>
             <fieldset disabled={busy}>
               <label>
@@ -1193,9 +1406,7 @@ function SettingsPage({ user, setUser, notify }) {
                   placeholder="Npr. Luna"
                 />
               </label>
-              <p className="field-hint">
-                Od 1 do 50 znakova. Tvoj račun, QR kod i keksići ostaju isti.
-              </p>
+              <p className="field-hint">Najviše 50 znakova.</p>
               <button className="primary" type="submit">
                 Spremi ime mace <Check size={16} />
               </button>
@@ -1203,8 +1414,10 @@ function SettingsPage({ user, setUser, notify }) {
           </form>
         </section>
         <section className="settings-card">
-          <h2>Tvoje ime u malom svijetu</h2>
-          <p className="muted">Email ostaje isti: {user.email}</p>
+          <h2>Korisničko ime</h2>
+          <p className="muted">
+            Prijavljuješ se njime ili emailom {user.email}.
+          </p>
           <form onSubmit={rename}>
             <fieldset disabled={busy}>
               <label>
@@ -1219,8 +1432,8 @@ function SettingsPage({ user, setUser, notify }) {
                 />
               </label>
               <p className="field-hint">
-                3–30 slova A–Z, znamenki ili _. Imena nisu osjetljiva na velika
-                slova. Staro ime nakon promjene više nije tvoja prijava.
+                3 do 30 znakova: slova A–Z, brojke i _. Staro ime nakon promjene
+                više ne vrijedi za prijavu.
               </p>
               <button className="primary" type="submit">
                 Spremi ime <Check size={16} />
@@ -1287,17 +1500,45 @@ function SettingsPage({ user, setUser, notify }) {
             </>
           )}
         </section>
-        <section className="settings-card calm-card">
-          <Heart size={26} />
-          <h2>Uvijek tvoj izbor.</h2>
-          <p>
-            Dijeljenje lokacije nije obvezno. Pauze ne oduzimaju keksiće i ne
-            štete tvojoj maci.
+        <section className="settings-card">
+          <h2>Podaci i odjava</h2>
+          <p className="muted">
+            Pogledaj što spremamo i zašto. Zaboravljenu lozinku još ne možemo
+            poslati emailom, pa je dobro povezati i Google prijavu.
           </p>
-          <p className="small muted">
-            Zaboravljena lozinka? Ako si povezao Google, prijavi se njime.
-            Automatski oporavak emailom još nije dostupan.
+          <div className="actions">
+            <button className="secondary" onClick={() => navigate("/info")}>
+              <ShieldCheck size={18} /> O eksperimentu i podacima
+            </button>
+            <button className="secondary" onClick={logout}>
+              <LogOut size={18} /> Odjavi me
+            </button>
+          </div>
+        </section>
+        <section className="settings-card danger-card">
+          <h2>Brisanje računa</h2>
+          <p className="muted">
+            Trajno briše tvoje podatke, macu, kekse i predmete. Ne može se
+            poništiti.
           </p>
+          <form onSubmit={removeAccount}>
+            <fieldset disabled={busy}>
+              {user.hasPassword ? (
+                <PasswordField
+                  name="confirmation"
+                  label="Lozinka za potvrdu brisanja"
+                />
+              ) : (
+                <label>
+                  Za potvrdu upiši svoje korisničko ime: {user.username}
+                  <input name="confirmation" required autoComplete="off" />
+                </label>
+              )}
+              <button className="danger" type="submit">
+                <Trash2 size={18} /> Obriši moj račun
+              </button>
+            </fieldset>
+          </form>
         </section>
       </div>
     </div>

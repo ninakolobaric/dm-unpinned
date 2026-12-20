@@ -45,6 +45,11 @@ public class Decoration {
         this.slotPosition = slotPosition;
     }
 
+    public void updateText(String name, String description) {
+        this.name = name;
+        this.description = description;
+    }
+
     public Long getId() { return id; }
     public String getCode() { return code; }
     public String getName() { return name; }

@@ -21,15 +21,27 @@ import java.util.UUID;
 public class AccountService {
     private final UserRepository users;
     private final UserSessionRepository sessions;
+    private final UserDecorationRepository decorations;
+    private final NotificationRepository notifications;
+    private final ScanLogRepository scans;
     private final AuthService auth;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
 
     @Value("${app.auth.session-duration-days:7}")
     private int duration;
 
-    public AccountService(UserRepository users, UserSessionRepository sessions, AuthService auth) {
+    public AccountService(
+            UserRepository users,
+            UserSessionRepository sessions,
+            UserDecorationRepository decorations,
+            NotificationRepository notifications,
+            ScanLogRepository scans,
+            AuthService auth) {
         this.users = users;
         this.sessions = sessions;
+        this.decorations = decorations;
+        this.notifications = notifications;
+        this.scans = scans;
         this.auth = auth;
     }
 
@@ -137,5 +149,24 @@ public class AccountService {
         sessions.flush();
         UserSession fresh = sessions.save(new UserSession(user, duration));
         return new AuthResponse(fresh.getToken(), auth.buildUserProfile(user));
+    }
+
+    @Transactional
+    public void delete(User user, String confirmation) {
+        if (user.isLocalPasswordEnabled()) {
+            if (!matches(confirmation, user.getPasswordHash()))
+                throw new ApiException(
+                        HttpStatus.UNAUTHORIZED, "Lozinka nije ispravna. Račun nije obrisan.");
+        } else if (!user.getUsername().equalsIgnoreCase(confirmation.trim())) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST, "Korisničko ime se ne podudara. Račun nije obrisan.");
+        }
+        Long id = user.getId();
+        scans.anonymizeScanner(id);
+        scans.deleteByOwnerUserId(id);
+        notifications.deleteByUserId(id);
+        decorations.deleteByUserId(id);
+        sessions.deleteByUserId(id);
+        users.deleteById(id);
     }
 }

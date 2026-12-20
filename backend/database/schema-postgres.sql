@@ -11,7 +11,7 @@
 -- Ovu skriptu koristis ako zelis rucno kreirati/provjeriti bazu ili predati SQL dokumentaciju.
 -- ============================================================================
 
--- 1. Korisnici i njihov virtualni ljubimac + kolacici + QR token
+-- 1. Korisnici i njihov virtualni ljubimac + keksi + QR token
 CREATE TABLE IF NOT EXISTS users (
     id              BIGSERIAL    PRIMARY KEY,
     username        VARCHAR(50)  NOT NULL UNIQUE,
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS user_sessions (
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- 3. Katalog dekoracija (namjestaj i ukrasi koji se kupuju kolacicima)
+-- 3. Katalog dekoracija (namjestaj i ukrasi koji se kupuju keksima)
 CREATE TABLE IF NOT EXISTS decorations (
     id              BIGSERIAL    PRIMARY KEY,
     code            VARCHAR(50)  NOT NULL UNIQUE,
@@ -101,12 +101,12 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user   ON notifications(user_id, is
 
 -- Pocetni katalog dekoracija (sigurno za visestruko pokretanje zbog ON CONFLICT DO NOTHING)
 INSERT INTO decorations (code, name, description, category, price_cookies, image_key, slot_position) VALUES
-    ('MILK_BOWL',       'Zdjelica s mlijekom', 'Topla keramicka zdjelica za tvoju macku.',         'HRANA',     2,  'milk_bowl.png',       'FLOOR_LEFT'),
-    ('YARN_BALL',       'Klupko vune',         'Sareno klupko za bezbriznu igru nakon druzenja.',  'IGRACKA',   3,  'yarn_ball.png',       'FLOOR_RIGHT'),
-    ('POTTED_PLANT',    'Biljka u tegli',      'Zelena sobna biljka koja osvjezava prostor.',      'DEKOR',     4,  'potted_plant.png',    'RIGHT'),
-    ('PAW_RUG',         'Tepih sa sapicama',   'Mekani tepih ispod macke.',                        'DEKOR',     4,  'paw_rug.png',         'FLOOR_CENTER'),
-    ('SCRATCHING_POST', 'Grebalica',           'Visoka drvena grebalica za ostrenje kandzi.',      'NAMJESTAJ', 5,  'scratching_post.png', 'LEFT'),
-    ('COZY_BED',        'Mekani krevetic',     'Udoban jastuk za popodnevno drijemanje.',          'NAMJESTAJ', 6,  'cozy_bed.png',        'CENTER_BACK'),
-    ('WARM_LAMP',       'Podna lampa',         'Ugodno ambijentalno svjetlo za vecernju atmosferu.','DEKOR',    8,  'warm_lamp.png',       'WALL_LEFT'),
-    ('CAT_ARMCHAIR',    'Kraljevska fotelja',  'Plisana fotelja za najvecu uzivanciju.',           'NAMJESTAJ', 10, 'cat_armchair.png',    'RIGHT_BACK')
+    ('MILK_BOWL',       'Zdjelica s mlijekom', 'Topla keramička zdjelica za tvoju mačku.',         'HRANA',     2,  'milk_bowl.png',       'FLOOR_LEFT'),
+    ('YARN_BALL',       'Klupko vune',         'Šareno klupko za bezbrižnu igru nakon druženja.',  'IGRACKA',   3,  'yarn_ball.png',       'FLOOR_RIGHT'),
+    ('POTTED_PLANT',    'Biljka u tegli',      'Zelena sobna biljka koja osvježava prostor.',      'DEKOR',     4,  'potted_plant.png',    'RIGHT'),
+    ('PAW_RUG',         'Tepih sa šapicama',   'Mekani tepih ispod mačke.',                        'DEKOR',     4,  'paw_rug.png',         'FLOOR_CENTER'),
+    ('SCRATCHING_POST', 'Grebalica',           'Visoka drvena grebalica za oštrenje kandži.',      'NAMJESTAJ', 5,  'scratching_post.png', 'LEFT'),
+    ('COZY_BED',        'Mekani krevetić',     'Udoban jastuk za popodnevno drijemanje.',          'NAMJESTAJ', 6,  'cozy_bed.png',        'CENTER_BACK'),
+    ('WARM_LAMP',       'Podna lampa',         'Ugodno ambijentalno svjetlo za večernju atmosferu.','DEKOR',    8,  'warm_lamp.png',       'WALL_LEFT'),
+    ('CAT_ARMCHAIR',    'Kraljevska fotelja',  'Plišana fotelja za najveću uživanciju.',           'NAMJESTAJ', 10, 'cat_armchair.png',    'RIGHT_BACK')
 ON CONFLICT (code) DO NOTHING;

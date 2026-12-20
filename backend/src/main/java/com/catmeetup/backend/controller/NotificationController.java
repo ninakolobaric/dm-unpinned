@@ -43,7 +43,7 @@ public class NotificationController {
             @PathVariable Long id) {
         User user = authService.requireAuthenticatedUser(authHeader);
         notificationService.markAsRead(user, id);
-        return ResponseEntity.ok(Map.of("message", "Obavijest oznacena kao procitana."));
+        return ResponseEntity.ok(Map.of("message", "Obavijest označena kao pročitana."));
     }
 
     @PostMapping("/read-all")
@@ -51,6 +51,6 @@ public class NotificationController {
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
         User user = authService.requireAuthenticatedUser(authHeader);
         notificationService.markAllAsRead(user);
-        return ResponseEntity.ok(Map.of("message", "Sve obavijesti su oznacene kao procitane."));
+        return ResponseEntity.ok(Map.of("message", "Sve obavijesti su označene kao pročitane."));
     }
 }
