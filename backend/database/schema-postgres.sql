@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
     username        VARCHAR(50)  NOT NULL UNIQUE,
     email           VARCHAR(120) NOT NULL UNIQUE,
     password_hash   VARCHAR(255) NOT NULL,
+    google_subject  VARCHAR(255) UNIQUE,
+    local_password_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     pet_name        VARCHAR(50)  NOT NULL DEFAULT 'Mica',
     cookies         INTEGER      NOT NULL DEFAULT 0 CHECK (cookies >= 0),
     qr_code_token   VARCHAR(64)  NOT NULL UNIQUE,
