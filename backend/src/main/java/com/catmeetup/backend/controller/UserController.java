@@ -20,7 +20,7 @@ public class UserController {
 
     /**
      * Dohvaca podatke za pocetni ekran ulogiranog korisnika:
-     * ljubimac (macka), broj kolacica, QR kod, postavljene dekoracije i broj neprocitanih obavijesti.
+     * ljubimac (macka), broj keksa, QR kod, postavljene dekoracije i broj neprocitanih obavijesti.
      */
     @GetMapping("/me")
     public ResponseEntity<UserProfileResponse> getMyProfile(

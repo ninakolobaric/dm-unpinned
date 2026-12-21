@@ -73,16 +73,16 @@ public class ShopService {
     @Transactional
     public PurchaseResponse buyDecoration(User user, Long decorationId) {
         Decoration decoration = decorationRepository.findById(decorationId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Dekoracija nije pronadjena."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Dekoracija nije pronađena."));
 
         if (userDecorationRepository.existsByUserIdAndDecorationId(user.getId(), decorationId)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Vec posjedujes dekoraciju: " + decoration.getName());
+            throw new ApiException(HttpStatus.CONFLICT, "Već posjeduješ dekoraciju: " + decoration.getName());
         }
 
         if (user.getCookies() < decoration.getPriceCookies()) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
-                    "Nemas dovoljno kolacica! Potrebno: " + decoration.getPriceCookies()
-                            + ", trenutno imas: " + user.getCookies() + ".");
+                    "Nemaš dovoljno keksa! Potrebno: " + decoration.getPriceCookies()
+                            + ", trenutno imaš: " + user.getCookies() + ".");
         }
 
         user.spendCookies(decoration.getPriceCookies());
@@ -91,7 +91,7 @@ public class ShopService {
         UserDecoration saved = userDecorationRepository.save(new UserDecoration(user, decoration));
 
         String msg = "Kupio si dekoraciju '" + decoration.getName() + "' za "
-                + decoration.getPriceCookies() + " kolacica i postavio je uz svoju macku!";
+                + decoration.getPriceCookies() + " keksa i postavio je uz svoju mačku!";
 
         notificationRepository.save(new Notification(
                 user, NotificationType.PURCHASE, msg, -decoration.getPriceCookies()
@@ -111,7 +111,7 @@ public class ShopService {
     public DecorationItemResponse toggleEquip(User user, Long decorationId) {
         UserDecoration ud = userDecorationRepository.findByUserIdAndDecorationId(user.getId(), decorationId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
-                        "Ne posjedujes tu dekoraciju. Prvo je kupi u trgovini."));
+                        "Ne posjeduješ tu dekoraciju. Prvo je kupi u trgovini."));
 
         ud.setEquipped(!ud.isEquipped());
         userDecorationRepository.save(ud);

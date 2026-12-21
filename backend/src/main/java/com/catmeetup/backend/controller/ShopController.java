@@ -30,7 +30,7 @@ public class ShopController {
         return ResponseEntity.ok(shopService.getCatalog(userOrNull));
     }
 
-    /** Kupnja dekoracije kolacicima. */
+    /** Kupnja dekoracije keksima. */
     @PostMapping("/buy/{decorationId}")
     public ResponseEntity<PurchaseResponse> buyDecoration(
             @RequestHeader(value = "Authorization", required = false) String authHeader,

@@ -10,5 +10,6 @@ public interface UserDecorationRepository extends JpaRepository<UserDecoration, 
     List<UserDecoration> findByUserId(Long userId);
     List<UserDecoration> findByUserIdAndEquippedTrue(Long userId);
     Optional<UserDecoration> findByUserIdAndDecorationId(Long userId, Long decorationId);
+    void deleteByUserId(Long userId);
     boolean existsByUserIdAndDecorationId(Long userId, Long decorationId);
 }

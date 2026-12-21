@@ -4,3 +4,13 @@ data/
 *.trace.db
 target/
 .idea/
+# React frontend / local credentials
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.playwright/
+test-results/
+playwright-report/

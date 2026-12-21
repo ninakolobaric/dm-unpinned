@@ -48,28 +48,28 @@ Možeš je staviti **bilo gdje na računalu**, a najpraktičnije je jedno od ova
 ## 4. Scenariji za testiranje (Korak po korak)
 
 Backend pri prvom pokretanju automatski kreira dva demo računa:
-- **Ana** (`ana` / `lozinka123`) — mačka **Mica**, 5 kolačića
-- **Marko** (`marko` / `lozinka123`) — mačka **Buco**, 3 kolačića
+- **Ana** (`ana` / `lozinka123`) — mačka **Mica**, 5 keksa
+- **Marko** (`marko` / `lozinka123`) — mačka **Buco**, 3 keksa
 
 ### Test 1: Prijava i prikaz QR koda
 1. U kartici **1. Prijava / Registracija** klikni **Prijavi se kao Ana (Mica)**.
-2. U kartici **3. Soba tvoje mačke & QR kod** pojavit će se soba s mačkom, stanje od 5 kolačića i generirana PNG slika Aninog QR koda.
+2. U kartici **3. Soba tvoje mačke & QR kod** pojavit će se soba s mačkom, stanje od 5 keksa i generirana PNG slika Aninog QR koda.
 
-### Test 2: Skeniranje kao GOST (bez računa) — `+1 kolačić`
+### Test 2: Skeniranje kao GOST (bez računa) — `+1 keks`
 1. Ispod Aninog QR koda klikni **Ubaci moj token u simulator**.
 2. U kartici **2. Simulator skeniranja QR koda** klikni **Novi gost** (generira nasumičan ID uređaja gosta).
 3. Klikni **Skeniraj kao GOST (bez prijave)**.
 4. **Što treba vidjeti:**
    - U simulatoru se prikazuje poruka zahvale za gosta i pozivnica za registraciju.
-   - Kroz najviše 4 sekunde Ani iskače obavijest da je prijatelj skenirao kod, a broj kolačića se povećava s **5 na 6**.
+   - Kroz najviše 4 sekunde Ani iskače obavijest da je prijatelj skenirao kod, a broj keksa se povećava s **5 na 6**.
 
-### Test 3: 1-na-1 skeniranje (oba korisnika prijavljena) — `+3 kolačića obojici`
+### Test 3: 1-na-1 skeniranje (oba korisnika prijavljena) — `+3 keksa obojici`
 1. Provjeri da je Anin QR token i dalje upisan u polju u kartici **2. Simulator skeniranja QR koda**.
 2. U kartici **1. Prijava / Registracija** klikni **Odjava**, a zatim **Prijavi se kao Marko (Buco)**.
 3. Klikni **Skeniraj kao PRIJAVLJENI (1-na-1)**.
 4. **Što treba vidjeti:**
-   - Marko dobiva poruku za skenera i **+3 kolačića** (stanje mu skoči s 3 na 6).
-   - Odjavi Marka i ponovno se prijavi kao **Ana** — u kartici **4. Obavijesti** čekat će je njezina drukčija poruka da je Marko skenirao kod, a kolačići su joj skočili za još **+3**.
+   - Marko dobiva poruku za skenera i **+3 keksa** (stanje mu skoči s 3 na 6).
+   - Odjavi Marka i ponovno se prijavi kao **Ana** — u kartici **4. Obavijesti** čekat će je njezina drukčija poruka da je Marko skenirao kod, a keksi su joj skočili za još **+3**.
 
 ### Test 4: Anti-spam provjera (Cooldown)
 1. Dok si prijavljen kao Marko i imaš Anin token u simulatoru, klikni još jednom **Skeniraj kao PRIJAVLJENI (1-na-1)**.
@@ -77,8 +77,8 @@ Backend pri prvom pokretanju automatski kreira dva demo računa:
 
 ### Test 5: Kupnja i postavljanje dekoracija
 1. Spusti se na karticu **5. Trgovina dekoracijama**.
-2. Klikni **Kupi** na npr. *Zdjelica s mlijekom* (2 kolačića) ili *Grebalica* (5 kolačića).
-3. **Što treba vidjeti:** Kolačići se automatski oduzimaju, a kupljeni predmet se odmah pojavljuje u sobi uz mačku. Gumbom **Postavljeno (sakrij)** možeš ga po želji sakriti ili vratiti.
+2. Klikni **Kupi** na npr. *Zdjelica s mlijekom* (2 keksa) ili *Grebalica* (5 keksa).
+3. **Što treba vidjeti:** Keksi se automatski oduzimaju, a kupljeni predmet se odmah pojavljuje u sobi uz mačku. Gumbom **Postavljeno (sakrij)** možeš ga po želji sakriti ili vratiti.
 
 ---
 

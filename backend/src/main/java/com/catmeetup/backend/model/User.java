@@ -1,6 +1,7 @@
 package com.catmeetup.backend.model;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -33,8 +34,32 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    public User() {
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
+    @Column(
+            name = "local_password_enabled",
+            nullable = false,
+            columnDefinition = "boolean default true")
+    private boolean localPasswordEnabled = true;
+
+    public String getGoogleSubject() {
+        return googleSubject;
     }
+
+    public void setGoogleSubject(String subject) {
+        this.googleSubject = subject;
+    }
+
+    public boolean isLocalPasswordEnabled() {
+        return localPasswordEnabled;
+    }
+
+    public void setLocalPasswordEnabled(boolean enabled) {
+        this.localPasswordEnabled = enabled;
+    }
+
+    public User() {}
 
     public User(String username, String email, String passwordHash, String petName) {
         this.username = username;
@@ -64,18 +89,59 @@ public class User {
         this.cookies -= amount;
     }
 
-    public Long getId() { return id; }
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
-    public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
-    public String getPetName() { return petName; }
-    public void setPetName(String petName) { this.petName = petName; }
-    public int getCookies() { return cookies; }
-    public void setCookies(int cookies) { this.cookies = cookies; }
-    public String getQrCodeToken() { return qrCodeToken; }
-    public void setQrCodeToken(String qrCodeToken) { this.qrCodeToken = qrCodeToken; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public String getPetName() {
+        return petName;
+    }
+
+    public void setPetName(String petName) {
+        this.petName = petName;
+    }
+
+    public int getCookies() {
+        return cookies;
+    }
+
+    public void setCookies(int cookies) {
+        this.cookies = cookies;
+    }
+
+    public String getQrCodeToken() {
+        return qrCodeToken;
+    }
+
+    public void setQrCodeToken(String qrCodeToken) {
+        this.qrCodeToken = qrCodeToken;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
 }

@@ -37,7 +37,7 @@ public class NotificationService {
     @Transactional
     public void markAsRead(User user, Long notificationId) {
         Notification notif = notificationRepository.findByIdAndUserId(notificationId, user.getId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Obavijest nije pronadjena."));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Obavijest nije pronađena."));
         notif.setRead(true);
         notificationRepository.save(notif);
     }

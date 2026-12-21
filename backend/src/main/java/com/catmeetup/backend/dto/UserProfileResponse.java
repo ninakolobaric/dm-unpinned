@@ -11,5 +11,6 @@ public record UserProfileResponse(
         String qrCodeToken,
         String qrScanUrl,
         long unreadNotificationsCount,
-        List<DecorationItemResponse> equippedDecorations
-) {}
+        boolean hasPassword,
+        boolean googleLinked,
+        List<DecorationItemResponse> equippedDecorations) {}

@@ -296,7 +296,7 @@
     <div id="loggedInSummary" class="hidden">
       <p style="margin-top:0;">
         Prijavljen korisnik: <strong id="summaryUsername"></strong> (<span id="summaryEmail" class="muted"></span>)<br/>
-        Stanje kolačića: <span class="badge green" style="font-size:0.95rem;">🍪 <span id="summaryCookies">0</span> kolačića</span>
+        Stanje keksa: <span class="badge green" style="font-size:0.95rem;">🍪 <span id="summaryCookies">0</span> keksa</span>
       </p>
       <div class="row">
         <input id="editPetInput" placeholder="Novo ime mačke" style="width: 180px;" />
@@ -314,8 +314,8 @@
       <span class="badge blue">Gost &amp; 1-na-1</span>
     </h2>
     <p class="muted" style="margin-top:0;">
-      Ovdje možeš testirati skeniranje tuđeg QR koda kao <strong>gost bez računa</strong> (+1 kolačić vlasniku)
-      ili kao <strong>prijavljeni korisnik</strong> (+3 kolačića obojici, različite poruke).
+      Ovdje možeš testirati skeniranje tuđeg QR koda kao <strong>gost bez računa</strong> (+1 keks vlasniku)
+      ili kao <strong>prijavljeni korisnik</strong> (+3 keksa obojici, različite poruke).
     </p>
 
     <div class="col">
@@ -344,7 +344,7 @@
   <section class="card" id="dashboardCard">
     <h2>
       <span>3. Soba tvoje mačke &amp; QR kod</span>
-      <span id="cookieBadge" class="badge green">🍪 0 kolačića</span>
+      <span id="cookieBadge" class="badge green">🍪 0 keksa</span>
     </h2>
 
     <div id="dashboardPlaceholder" class="muted">Prijavi se da vidiš svoju mačku, dekoracije i QR kod.</div>
@@ -385,7 +385,7 @@
       </span>
     </h2>
 
-    <div id="notifPlaceholder" class="muted">Prijavi se za pregled obavijesti o osvojenim kolačićima.</div>
+    <div id="notifPlaceholder" class="muted">Prijavi se za pregled obavijesti o osvojenim keksima.</div>
 
     <div id="notifSection" class="hidden">
       <div id="notificationsList" style="max-height: 220px; overflow-y: auto; margin-bottom: 14px;"></div>
@@ -559,7 +559,7 @@
     document.getElementById("dashboardContent").classList.add("hidden");
     document.getElementById("notifPlaceholder").classList.remove("hidden");
     document.getElementById("notifSection").classList.add("hidden");
-    document.getElementById("cookieBadge").textContent = "🍪 0 kolačića";
+    document.getElementById("cookieBadge").textContent = "🍪 0 keksa";
   }
 
   async function refreshAll() {
@@ -594,7 +594,7 @@
     document.getElementById("summaryUsername").textContent = p.username;
     document.getElementById("summaryEmail").textContent = p.email;
     document.getElementById("summaryCookies").textContent = p.cookies;
-    document.getElementById("cookieBadge").textContent = "🍪 " + p.cookies + " kolačića";
+    document.getElementById("cookieBadge").textContent = "🍪 " + p.cookies + " keksa";
     document.getElementById("roomPetName").textContent = p.petName;
     document.getElementById("editPetInput").value = p.petName;
     document.getElementById("myQrToken").textContent = p.qrCodeToken;

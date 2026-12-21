@@ -1,6 +1,6 @@
 # Cat Meetup Backend (Spring Boot 3 + Java 17)
 
-Backend servis za low-pressure aplikaciju koja potice druzenja uzivo putem virtualnog ljubimca (macke), QR koda i sustava kolacica/dekoracija.
+Backend servis za low-pressure aplikaciju koja potice druzenja uzivo putem virtualnog ljubimca (macke), QR koda i sustava keksa/dekoracija.
 
 ## Pokretanje u 3 koraka
 1. Otvori mapu `backend` u IntelliJ IDEA (ili VS Code s Java Extension Pack).
@@ -14,5 +14,5 @@ H2 web konzola baze podataka: `http://localhost:8080/h2-console`
 - Password: *(prazno)*
 
 ## Demo racuni (kreiraju se automatski)
-- `ana` / `lozinka123` (macka: Mica, 5 kolacica)
-- `marko` / `lozinka123` (macka: Buco, 3 kolacica)
+- `ana` / `lozinka123` (macka: Mica, 5 keksa)
+- `marko` / `lozinka123` (macka: Buco, 3 keksa)
