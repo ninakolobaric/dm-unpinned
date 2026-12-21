@@ -53,6 +53,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- PostgreSQL driver (za deploy na Render) -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- Sigurno hashiranje lozinki (BCrypt) bez kompliciranog Spring Security filtera -->
         <dependency>
             <groupId>org.springframework.security</groupId>
